@@ -72,3 +72,4 @@ venv
 hip_layer_norm
 hip_linear
 hip_rms_norm
+tmp.txt

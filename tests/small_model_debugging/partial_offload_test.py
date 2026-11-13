@@ -15,19 +15,6 @@ from torch.utils.data.distributed import DistributedSampler
 import deepspeed.comm as dist
 
 
-def setup_single_process_environment():
-    """Allow this smoke test to run with plain ``python`` as well as a launcher."""
-    defaults = {
-        "RANK": "0",
-        "LOCAL_RANK": "0",
-        "WORLD_SIZE": "1",
-        "MASTER_ADDR": "127.0.0.1",
-        "MASTER_PORT": "29500",
-    }
-    for name, value in defaults.items():
-        os.environ.setdefault(name, value)
-
-
 class SimpleModel(torch.nn.Module):
 
     def __init__(self, hidden_dim, empty_grad=False):
@@ -69,7 +56,7 @@ def get_data_loader(model, total_samples, hidden_dim, device):
 def get_args(tmpdir, config_dict):
     parser = argparse.ArgumentParser()
     parser.add_argument("--local_rank", type=int, default=0)
-    # Partial optimizer offload (ratio < 1) is supported only by ZeRO-3.
+    # Partial optimizer offload (ratio < 1) is only valid under ZeRO-3.
     parser.add_argument('--zero', type=int, default=3)
     args = parser.parse_args()  #args=''
 
@@ -86,7 +73,11 @@ def print0(msg):
         print(msg, flush=True)
 
 
-setup_single_process_environment()
+# Run under a launcher (RANK set) or as a plain `python` smoke test.
+for _name, _value in (('RANK', '0'), ('LOCAL_RANK', '0'), ('WORLD_SIZE', '1'), ('MASTER_ADDR', '127.0.0.1'),
+                      ('MASTER_PORT', '29500')):
+    os.environ.setdefault(_name, _value)
+
 rank = int(os.environ['RANK'])
 print('seed:', 2222 + rank)
 torch.random.manual_seed(2222 + rank)
@@ -115,7 +106,6 @@ config_dict = {
         }
     }
 }
-#        "initial_scale_power": 15
 args = get_args('/tmp/', config_dict)
 hidden_dim = 4 * 1024
 
@@ -134,13 +124,10 @@ def print_params(tag, model):
 
 
 data_loader = get_data_loader(model=model, total_samples=1000, hidden_dim=hidden_dim, device=model.device)
-#print_params('pre-train', model)
-#while True:
 for n, batch in enumerate(data_loader):
     loss = model(batch[0], batch[1])
     if dist.get_rank() == 0:
         print("LOSS:", loss.item())
     model.backward(loss)
     model.step()
-    #print_params('step={}'.format(n), model)
     if n == 2: break

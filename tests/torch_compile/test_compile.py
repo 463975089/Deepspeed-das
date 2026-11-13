@@ -7,7 +7,6 @@
 # Modified by Hygon Information Technology Co., Ltd., 2026.
 
 import argparse
-import os
 import deepspeed
 from deepspeed.accelerator import get_accelerator
 from deepspeed import comm
@@ -60,7 +59,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--local_rank', type=int, default=-1, help='local rank passed from distributed launcher')
 parser.add_argument('--deepspeed_config',
                     type=str,
-                    default=os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ds_config_z3.json'),
+                    default='ds_config_z3.json',
                     help='path to DeepSpeed configuration file')
 cmd_args = parser.parse_args()
 
@@ -73,7 +72,6 @@ residual = torch.rand(256, 256, dtype=torch.float).to(get_accelerator().current_
 start_stats = get_dynamo_stats()
 
 if comm.get_rank() == 0:
-    #print(dynamo_stats['graph_breaks'])
     for item in start_stats.items():
         print(item)
 

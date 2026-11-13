@@ -17,7 +17,6 @@ pytest --timeout=1400 ./unit/runtime/zenflow/test_zf_config.py
 pytest --timeout=1400 ./unit/runtime/zenflow/test_zf.py
 pytest --timeout=1400 ./unit/runtime/half_precision/test_fp16.py
 pytest --timeout=1400 ./unit/runtime/half_precision/test_zero_optim_overflow.py
-pytest --timeout=1400 ./unit/runtime/half_precision/onebit/test_onebit.py
 #pytest --timeout=1400 ./unit/runtime/half_precision/test_fp8.py
 pytest --timeout=1400 ./unit/runtime/half_precision/test_dynamic_loss_scale.py
 pytest --timeout=1400 ./unit/runtime/test_ds_config_model.py
@@ -26,7 +25,6 @@ pytest --timeout=1400 ./unit/runtime/pipe/test_pipe.py
 pytest --timeout=1400 ./unit/runtime/pipe/test_pipe_schedule.py
 pytest --timeout=1400 ./unit/runtime/test_lr_schedulers.py
 pytest --timeout=1400 ./unit/runtime/test_ds_initialize.py
-pytest --timeout=1400 ./unit/runtime/test_pld.py
 pytest --timeout=1400 ./unit/runtime/test_data_efficiency.py
 pytest --timeout=1400 ./unit/runtime/test_multi_output_model.py
 pytest --timeout=1400 ./unit/runtime/test_multiple_models.py
@@ -54,7 +52,6 @@ pytest --timeout=1400 ./unit/runtime/zero/test_ignore_unused_parameters.py
 pytest --timeout=1400 ./unit/runtime/zero/test_zero_tensor_fragment.py
 pytest --timeout=1400 ./unit/runtime/zero/test_zero_config.py
 pytest --timeout=1400 ./unit/runtime/zero/test_zero_tiled.py
-pytest --timeout=1400 ./unit/runtime/sparse_tensor/test_csr.py
 pytest --timeout=1400 ./unit/runtime/sparse_tensor/test_averaging_sparse_gradients.py
 pytest --timeout=1400 ./unit/runtime/sparse_tensor/test_sparse_grads.py
 pytest --timeout=1400 ./unit/runtime/test_data.py
@@ -84,7 +81,6 @@ pytest --timeout=1400 ./unit/checkpoint/test_latest_checkpoint.py
 pytest --timeout=1400 ./unit/checkpoint/test_shared_weights.py
 pytest --timeout=1400 ./unit/checkpoint/test_tag_validation.py
 pytest --timeout=1400 ./unit/checkpoint/test_reshape_checkpoint.py
-pytest --timeout=1400 ./unit/checkpoint/test_sparse.py
 pytest --timeout=1400 ./unit/checkpoint/test_zero_optimizer.py
 pytest --timeout=1400 ./unit/checkpoint/test_other_optimizer.py
 pytest --timeout=1400 ./unit/checkpoint/test_moe_checkpoint.py
@@ -99,7 +95,6 @@ pytest --timeout=1400 ./unit/ops/fp_quantizer/test_fp8_gemm.py
 pytest --timeout=1400 ./unit/ops/adagrad/test_cpu_adagrad.py
 pytest --timeout=1400 ./unit/ops/spatial/test_nhwc_bias_add.py
 pytest --timeout=1400 ./unit/ops/deepspeed4science/test_DS4Sci_EvoformerAttention.py
-pytest --timeout=1400 ./unit/ops/quantizer/test_fake_quantization.py
 pytest --timeout=1400 ./unit/ops/quantizer/test_quantize.py
 pytest --timeout=1400 ./unit/ops/lion/test_cpu_lion.py
 pytest --timeout=1400 ./unit/ops/lion/test_lion.py
@@ -123,6 +118,7 @@ pytest --timeout=1400 ./unit/ops/transformer/inference/test_rope.py
 pytest --timeout=1400 ./unit/hybrid_engine/test_he_all.py
 pytest --timeout=1400 ./unit/hybrid_engine/test_he_lora.py
 pytest --timeout=1400 ./unit/hybrid_engine/test_he_llama.py
+pytest --timeout=1400 ./unit/hybrid_engine/test_he_graph.py
 pytest --timeout=1400 ./unit/inference/test_checkpoint_sharding.py
 pytest -m inference --timeout=1400 ./unit/inference/test_model_profiling.py
 pytest --timeout=1400 ./unit/inference/v2/kernels/core_ops/test_pre_ln.py
@@ -144,8 +140,6 @@ python ./hybrid_engine/hybrid_engine_test.py
 # pytest --timeout=1400 ./model/Megatron_GPT2/run_func_test.py
 # pytest --timeout=1400 ./model/Megatron_GPT2/run_perf_test.py
 # only support xpu
-#python ./onebit/test_compressed_backend.py
-#python ./onebit/test_compressed_perf.py
 python ./perf/adagrad_test.py
 python ./perf/adam_test.py
 python ./small_model_debugging/partial_offload_test.py
@@ -221,11 +215,6 @@ pytest --timeout=1400 ./unit/inference/test_inference.py
 pytest --timeout=1400 ./unit/inference/test_inference_config.py
 pytest --timeout=1400 ./unit/inference/test_stable_diffusion.py
 pytest --timeout=1400 ./unit/inference/quantization/test_intX_quantization.py
-pytest --timeout=1400 ./unit/elasticity/test_elastic.py
-python ./onebit/test_nccl_backend.py
-python ./onebit/test_mpi_perf.py
-python ./onebit/test_mpi_backend.py
-python ./onebit/test_nccl_perf.py
 pytest --timeout=1400 ./small_model_debugging/test_model.py
 python ./small_model_debugging/stage3_test.py
 pytest --timeout=1400 ./unit/v1/compile/test_compile_zero.py
@@ -241,7 +230,6 @@ pytest --timeout=1400 ./unit/comm/test_comms_logger.py
 pytest --timeout=1400 ./unit/compile/test_backend.py
 pytest --timeout=1400 ./unit/compile/test_pass_contract.py
 pytest --timeout=1400 ./unit/compile/test_tp_compile.py
-pytest --timeout=1400 ./unit/hybrid_engine/test_he_cuda_graph.py
 pytest --timeout=1400 ./unit/hybrid_engine/test_he_policy.py
 pytest --timeout=1400 ./unit/inference/v2/model_implementations/test_exaone4_5.py
 pytest --timeout=1400 ./unit/inference/v2/model_implementations/test_rope_theta.py
@@ -256,7 +244,6 @@ pytest --timeout=1400 ./unit/runtime/rollout/test_continuous_batching.py
 pytest --timeout=1400 ./unit/runtime/rollout/test_hybrid_engine_rollout.py
 pytest --timeout=1400 ./unit/runtime/rollout/test_rollout_interface.py
 pytest --timeout=1400 ./unit/runtime/test_engine_attribute_delegation.py
-pytest --timeout=1400 ./unit/runtime/test_engine_eigenvalue.py
 pytest --timeout=1400 ./unit/runtime/test_precision_config_dynamic_scale.py
 pytest --timeout=1400 ./unit/runtime/zero/test_autoep_zero3_init.py
 pytest --timeout=1400 ./unit/runtime/zero/test_muon_param_groups.py
@@ -311,3 +298,52 @@ pytest --timeout=1400 ./unit/v1/test_engine_log_level.py
 pytest --timeout=1400 ./unit/v1/test_hybrid_engine_rollout_v1.py
 pytest --timeout=1400 ./unit/v1/zero/test_zero_activation_checkpoint_lifecycle.py
 pytest --timeout=1400 ./unit/v1/zero/test_zero_init_pg_contradiction.py
+
+# 上游 master 合并新增的测试（upstream 84679e9d3）
+pytest --timeout=1400 ./unit/accelerator/test_accelerator_graph.py
+pytest --timeout=1400 ./unit/checkpoint/test_affine_replica_policy.py
+pytest --timeout=1400 ./unit/checkpoint/test_affine_transfer_executor.py
+pytest --timeout=1400 ./unit/checkpoint/test_affine_transfer_executor_external_group.py
+pytest --timeout=1400 ./unit/checkpoint/test_affine_transfer_plan.py
+pytest --timeout=1400 ./unit/checkpoint/test_autoep_affine.py
+pytest --timeout=1400 ./unit/checkpoint/test_autoep_affine_universal.py
+pytest --timeout=1400 ./unit/checkpoint/test_autoep_zero3_metadata.py
+pytest --timeout=1400 ./unit/checkpoint/test_fp32_master_only.py
+pytest --timeout=1400 ./unit/checkpoint/test_fp32_master_stage3_bf16.py
+pytest --timeout=1400 ./unit/checkpoint/test_zero_affine.py
+pytest --timeout=1400 ./unit/hybrid_engine/test_he_opt_cache.py
+pytest --timeout=1400 ./unit/module_inject/test_hybrid_megatron.py
+pytest --timeout=1400 ./unit/module_inject/test_tp_autograd_reduce.py
+pytest --timeout=1400 ./unit/ops/aio/test_aio_handle.py
+pytest --timeout=1400 ./unit/runtime/half_precision/test_static_loss_scale_overflow.py
+pytest --timeout=1400 ./unit/runtime/half_precision/test_zero_grad_norm_overflow.py
+pytest --timeout=1400 ./unit/runtime/test_custom_determinism.py
+pytest --timeout=1400 ./unit/runtime/test_determinism.py
+pytest --timeout=1400 ./unit/runtime/test_python_gc.py
+pytest --timeout=1400 ./unit/runtime/test_scalar_parameter_broadcast.py
+pytest --timeout=1400 ./unit/runtime/zero/test_per_head_muon.py
+pytest --timeout=1400 ./unit/runtime/zero/test_zero_adagrad.py
+pytest --timeout=1400 ./unit/runtime/zero/test_zero_numel_param_shape.py
+pytest --timeout=1400 ./unit/test_multirank_selection.py
+pytest --timeout=1400 ./unit/utils/test_timer.py
+pytest --timeout=1400 ./unit/v1/accelerator/test_klxpu_accelerator.py
+pytest --timeout=1400 ./unit/v1/half_precision/test_keep_in_fp32_modules.py
+pytest --timeout=1400 ./unit/v1/moe/test_autoep_autotp_sharded_attention.py
+pytest --timeout=1400 ./unit/v1/moe/test_autoep_expert_activation.py
+pytest --timeout=1400 ./unit/v1/moe/test_autoep_permute_rows.py
+pytest --timeout=1400 ./unit/v1/ops/muon/test_muon_gram_normalization.py
+pytest --timeout=1400 ./unit/v1/ops/muon/test_muon_scale_compile.py
+pytest --timeout=1400 ./unit/v1/ops/muon/test_muon_zero3_grad_accum.py
+pytest --timeout=1400 ./unit/v1/ops/muon/test_per_head_muon_accelerator.py
+pytest --timeout=1400 ./unit/v1/ops/triton_ops/test_fused_rms_norm.py
+pytest --timeout=1400 ./unit/v1/ops/triton_ops/test_fused_rotary_pos_emb.py
+pytest --timeout=1400 ./unit/v1/runtime/test_chunked_cross_entropy.py
+pytest --timeout=1400 ./unit/v1/sequence_parallelism/test_liger_vocab_parallel_cross_entropy.py
+pytest --timeout=1400 ./unit/v1/sequence_parallelism/test_vocab_parallel_cross_entropy.py
+pytest --timeout=1400 ./unit/v1/sequence_parallelism/test_vocab_parallel_linear_cross_entropy.py
+pytest --timeout=1400 ./unit/v1/sequence_parallelism/test_vocab_parallel_ops.py
+pytest --timeout=1400 ./unit/v1/zero/test_invalid_grad_norm.py
+pytest --timeout=1400 ./unit/v1/zero/test_zero2_gradient_safety.py
+pytest --timeout=1400 ./unit/v1/zero/test_zero3_nvme_offload.py
+pytest --timeout=1400 ./unit/v1/zero/test_zero3_nvme_param_prefetch.py
+pytest --timeout=1400 ./unit/v1/zero/test_zero_offload_accum_precision.py

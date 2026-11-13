@@ -94,13 +94,5 @@ def test_driver():
 
     model_engine.backward(loss)
 
-    # parted = [name for (name, p) in model.named_parameters() if p._partitioned]
-    # not_parted = [name for (name, p) in model.named_parameters() if not p._partitioned]
-    # print('partitioned: ', parted)
-    # print('full:' , not_parted)
-    # print()
-
-    #samyamspeed.disable()
-
 
 test_driver()

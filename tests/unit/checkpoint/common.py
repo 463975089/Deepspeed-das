@@ -26,7 +26,6 @@ def compare_deepspeed_states(saved_model, loaded_model):
     # These are compared in more depth in other places
     assert hasattr(loaded_model, 'module')
 
-    assert saved_model.sparse_tensor_module_names == loaded_model.sparse_tensor_module_names
     assert saved_model.skipped_steps == loaded_model.skipped_steps
     assert saved_model.global_steps == loaded_model.global_steps
 
@@ -100,7 +99,7 @@ def compare_state_dicts(state0, state1, expected_mismatch_keys=[]):
             continue
         if isinstance(s0, torch.Tensor) and isinstance(s1, torch.Tensor):
             assert id(s0) != id(s1), f'Comparing optimizer state tensor against itself: {id(s0)} <====> {id(s1)}'
-            assert torch.equal(s0.to('cpu'), s1.to('cpu')), f'failures with keys = {k}, {k}, values = {s0} and {s1}'
+            assert torch.equal(s0.to('cpu'), s1.to('cpu'))
         else:
             assert s0 == s1, f'failures with keys = {k}, {k}, values = {s0} and {s1}'
 

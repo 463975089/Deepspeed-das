@@ -3,9 +3,6 @@
 
 # DeepSpeed Team
 
-# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
-# Modified by Hygon Information Technology Co., Ltd., 2026.
-import os
 import numpy as np
 import torch
 import torch.nn as nn
@@ -21,8 +18,6 @@ import pytest
 from collections import OrderedDict
 from typing import Dict
 from deepspeed.ops.aio import AsyncIOBuilder
-
-os.environ['HF_ENDPOINT']='https://hf-mirror.com'
 
 device = get_accelerator().device_name() if get_accelerator().is_available() else 'cpu'
 
@@ -383,6 +378,7 @@ class TestQuantizedInt(DistributedTest):
         reset_random()
         quantization_test_helper(torch.float32, 8)
 
+    @pytest.mark.skipif(device == 'cpu', reason='CPU does support FP16 GEMM')
     def test_half_int8_quantization(self):
         reset_random()
         quantization_test_helper(torch.float16, 8)

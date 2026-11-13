@@ -42,13 +42,11 @@ except ImportError:
 
 from op_builder import get_default_compute_capabilities, OpBuilder
 from op_builder.all_ops import ALL_OPS, accelerator_name
-from op_builder.builder import installed_cuda_version
 
 from accelerator import get_accelerator
 
 # Fetch rocm state.
 is_rocm_pytorch = OpBuilder.is_rocm_pytorch()
-rocm_version = OpBuilder.installed_rocm_version()
 
 RED_START = '\033[31m'
 RED_END = '\033[0m'
@@ -83,13 +81,10 @@ def get_env_if_set(key, default: typing.Any = ""):
 
 install_requires = fetch_requirements('requirements/requirements.txt')
 extras_require = {
-    '1bit': [],  # add cupy based on cuda/rocm version
-    '1bit_mpi': fetch_requirements('requirements/requirements-1bit-mpi.txt'),
     'readthedocs': fetch_requirements('requirements/requirements-readthedocs.txt'),
     'dev': fetch_requirements('requirements/requirements-dev.txt'),
     'autotuning': fetch_requirements('requirements/requirements-autotuning.txt'),
     'autotuning_ml': fetch_requirements('requirements/requirements-autotuning-ml.txt'),
-    'sparse': fetch_requirements('requirements/requirements-sparse_pruning.txt'),
     'inf': fetch_requirements('requirements/requirements-inf.txt'),
     'sd': fetch_requirements('requirements/requirements-sd.txt'),
     'triton': [],  # Retained for backward compatibility; PyTorch owns Triton.
@@ -100,25 +95,6 @@ extras_require = {
 # Only install pynvml on nvidia gpus.
 if torch_available and get_accelerator().device_name() == 'cuda' and not is_rocm_pytorch:
     install_requires.append('nvidia-ml-py')
-
-# Add specific cupy version to both onebit extension variants.
-if torch_available and get_accelerator().device_name() == 'cuda':
-    cupy = None
-    if is_rocm_pytorch:
-        rocm_major, rocm_minor = rocm_version
-        # cupy support for rocm>5.0 is not available yet.
-        if (rocm_major == 5 and rocm_minor == 0) or rocm_major <= 4:
-            cupy = f"cupy-rocm-{rocm_major}-{rocm_minor}"
-    else:
-        cuda_major_ver, cuda_minor_ver = installed_cuda_version()
-        if (cuda_major_ver < 11) or ((cuda_major_ver == 11) and (cuda_minor_ver < 3)):
-            cupy = f"cupy-cuda{cuda_major_ver}{cuda_minor_ver}"
-        else:
-            cupy = f"cupy-cuda{cuda_major_ver}x"
-
-    if cupy:
-        extras_require['1bit'].append(cupy)
-        extras_require['1bit_mpi'].append(cupy)
 
 # Make an [all] extra that installs all needed dependencies.
 all_extras = set()
@@ -174,19 +150,15 @@ def op_enabled(op_name):
     env_var = op_envvar(op_name)
     return int(get_env_if_set(env_var, BUILD_OP_DEFAULT))
 
-
-compatible_ops = dict.fromkeys(ALL_OPS.keys(), False)
 install_ops = dict.fromkeys(ALL_OPS.keys(), False)
 for op_name, builder in ALL_OPS.items():
     op_compatible = builder.is_compatible()
-    compatible_ops[op_name] = op_compatible
-    compatible_ops["deepspeed_not_implemented"] = False
 
     # If op is requested but not available, throw an error.
     if op_enabled(op_name) and not op_compatible:
         env_var = op_envvar(op_name)
         if not is_env_set(env_var):
-            builder.warning(f" pre-compSkipile of incompatible {op_name}; One can disable {op_name} with {env_var}=0")
+            builder.warning(f"Skip pre-compile of incompatible {op_name}; One can disable {op_name} with {env_var}=0")
         continue
 
     # If op is compatible but install is not enabled (JIT mode).
@@ -238,14 +210,6 @@ else:
     git_tag = ""
 
 
-def create_dir_symlink(src, dest):
-    if not os.path.islink(dest):
-        if os.path.exists(dest):
-            os.remove(dest)
-        assert not os.path.exists(dest)
-        os.symlink(src, dest)
-
-
 if sys.platform == "win32":
     shutil.rmtree('.\\deepspeed\\ops\\csrc', ignore_errors=True)
     pathlib.Path('.\\deepspeed\\ops\\csrc').unlink(missing_ok=True)
@@ -260,43 +224,27 @@ if sys.platform == "win32":
 
 # Parse the DeepSpeed version string from version.txt.
 version_str = open('version.txt', 'r').read().strip()
-hcu_version_str = version_str
-# # Build specifiers like .devX can be added at install time. Otherwise, add the git hash.
-# # Example: DS_BUILD_STRING=".dev20201022" python setup.py sdist bdist_wheel.
 
-# # Building wheel for distribution, update version file.
-# if is_env_set('DS_BUILD_STRING'):
-#     # Build string env specified, probably building for distribution.
-#     with open('build.txt', 'w') as fd:
-#         fd.write(os.environ['DS_BUILD_STRING'])
-#     version_str += os.environ['DS_BUILD_STRING']
-# elif os.path.isfile('build.txt'):
-#     # build.txt exists, probably installing from distribution.
-#     with open('build.txt', 'r') as fd:
-#         version_str += fd.read().strip()
-# else:
-#     # None of the above, probably installing from source.
-#     version_str += f'+{git_hash}'
-abi_result = subprocess.run(["gcc", "-x", "c++", "-E", "-dM", "-"],
-                            input="#include <string>\n",
-                            text=True,
-                            capture_output=True,
-                            check=False)
-abi_match = re.search(r"#define _GLIBCXX_USE_CXX11_ABI\s+(\d+)", abi_result.stdout)
-abi_version = 'abi' + (abi_match.group(1) if abi_match else '')
-# print(abi_version)
+# Build specifiers like .devX can be added at install time. Otherwise, add the git hash.
+# Example: `DS_BUILD_STRING=".dev20201022" python -m build --no-isolation`.
 
-dtk_version_path = os.environ.get("DTKROOT", "")
+# Building wheel for distribution, update version file.
+if is_env_set('DS_BUILD_STRING'):
+    # Build string env specified, probably building for distribution.
+    with open('build.txt', 'w') as fd:
+        fd.write(os.environ['DS_BUILD_STRING'])
+    version_str += os.environ['DS_BUILD_STRING']
+elif os.path.isfile('build.txt'):
+    # build.txt exists, probably installing from distribution.
+    with open('build.txt', 'r') as fd:
+        version_str += fd.read().strip()
+else:
+    # None of the above, probably installing from source.
+    version_str += f'+{git_hash}'
 
-with open("{0}/.info/rocm_version".format(dtk_version_path), 'r') as fd:
-    dtk_version_str = fd.read().split('.')[:2]
-    dtk_version_str = 'dtk' + "".join(dtk_version_str)
-    dtk_version_str = dtk_version_str.replace('\n', '')
-
-torch_version = "torch" + (torch.__version__ if torch_available else "")
-#print(torch_version)
-
-hcu_version_str = git_tag or git_branch  #+= f'+git{git_hash}' + '.' + abi_version + '.'+ dtk_version_str + '.' + torch_version
+# Hygon DTK builds expose the git tag (or branch when untagged) as hcu_version,
+# written into git_version_info_installed for `deepspeed.__hcu_version__`.
+hcu_version_str = git_tag or git_branch
 
 torch_version = ".".join([TORCH_MAJOR, TORCH_MINOR])
 bf16_support = False
@@ -332,9 +280,8 @@ with open('deepspeed/git_version_info_installed.py', 'w') as fd:
     fd.write(f"git_hash='{git_hash}'\n")
     fd.write(f"git_branch='{git_branch}'\n")
     fd.write(f"installed_ops={install_ops}\n")
-    fd.write(f"compatible_ops={compatible_ops}\n")
-    fd.write(f"torch_info={torch_info}\n")
     fd.write(f"accelerator_name='{accelerator_name}'\n")
+    fd.write(f"torch_info={torch_info}\n")
 
 print(f'install_requires={install_requires}')
 print(f'ext_modules={ext_modules}')
@@ -344,11 +291,18 @@ thisdir = os.path.abspath(os.path.dirname(__file__))
 with open(os.path.join(thisdir, 'README.md'), encoding='utf-8') as fin:
     readme_text = fin.read()
 
+if sys.platform == "win32":
+    scripts = ['bin/deepspeed.bat', 'bin/ds', 'bin/ds_report.bat', 'bin/ds_report']
+else:
+    scripts = [
+        'bin/deepspeed', 'bin/deepspeed.pt', 'bin/ds', 'bin/ds_ssh', 'bin/ds_report', 'bin/ds_bench', 'bin/dsr',
+        'bin/ds_nvme_tune', 'bin/ds_io'
+    ]
+
 start_time = time.time()
 
 setup(name='deepspeed',
       version=version_str,
-      hcu_version=version_str,
       description='DeepSpeed library',
       long_description=readme_text,
       long_description_content_type='text/markdown',
@@ -363,16 +317,14 @@ setup(name='deepspeed',
       extras_require=extras_require,
       packages=find_packages(include=['deepspeed', 'deepspeed.*']),
       include_package_data=True,
-      scripts=[
-          'bin/deepspeed', 'bin/deepspeed.pt', 'bin/ds', 'bin/ds_ssh', 'bin/ds_report', 'bin/ds_bench', 'bin/dsr',
-          'bin/ds_elastic'
-      ],
+      scripts=scripts,
       classifiers=[
           'Programming Language :: Python :: 3.8', 'Programming Language :: Python :: 3.9',
           'Programming Language :: Python :: 3.10', 'Programming Language :: Python :: 3.11',
           'Programming Language :: Python :: 3.12'
       ],
       license='Apache Software License 2.0',
+      license_files=['LICENSE', 'THIRD_PARTY_NOTICES.md'],
       ext_modules=ext_modules,
       cmdclass=cmdclass)
 

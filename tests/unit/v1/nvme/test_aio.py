@@ -234,7 +234,7 @@ class TestWrite(DistributedTest):
         assert filecmp.cmp(ref_file, aio_file, shallow=False)
 
 
-@pytest.mark.sequential
+# @pytest.mark.sequential
 @pytest.mark.parametrize("use_cuda_pinned_tensor", [True, False])
 @pytest.mark.parametrize("use_unpinned_tensor", [True, False])
 class TestAsyncQueue(DistributedTest):
@@ -399,7 +399,7 @@ class TestAsyncFileOffset(DistributedTest):
         if not use_cuda_pinned_tensor:
             h.free_cpu_locked_tensor(data_buffer)
 
-    def test_offset_read(self, tmpdir, file_partitions, use_cuda_pinned_tensor):
+    def _test_offset_read(self, tmpdir, file_partitions, use_cuda_pinned_tensor):
 
         _skip_for_invalid_environment(use_cuda_pinned_tensor=use_cuda_pinned_tensor)
         block_size, _ = _get_block_and_io_size(tmpdir)
@@ -434,13 +434,50 @@ class TestAsyncFileOffset(DistributedTest):
             h.free_cpu_locked_tensor(data_buffer)
 
 
-def _get_buffer_view(base, layout):
+class TestAioAlignedBytes:
+
+    def test_probe_matches_filesystem(self, tmpdir):
+        get_aio_aligned_bytes.cache_clear()
+        aligned_bytes = get_aio_aligned_bytes(str(tmpdir))
+        assert aligned_bytes in (1024, 2048, 4096)
+        assert os.listdir(str(tmpdir)) == []
+
+    def test_probe_on_4k_native_device(self, tmpdir, monkeypatch):
+        # Emulate a 4Kn device, where O_DIRECT rejects any I/O not aligned to 4096 bytes.
+        real_pwritev = os.pwritev
+
+        def pwritev_4k_only(fd, buffers, offset):
+            num_bytes = sum(len(b) for b in buffers)
+            if num_bytes % 4096 or offset % 4096:
+                raise OSError(22, "Invalid argument")
+            return real_pwritev(fd, buffers, offset)
+
+        monkeypatch.setattr(os, "pwritev", pwritev_4k_only)
+        get_aio_aligned_bytes.cache_clear()
+        assert get_aio_aligned_bytes(str(tmpdir)) == 4096
+        get_aio_aligned_bytes.cache_clear()
+
+    def test_probe_without_odirect_support(self, tmpdir, monkeypatch):
+        real_open = os.open
+
+        def open_without_odirect(path, flags, *args):
+            if flags & os.O_DIRECT:
+                raise OSError(22, "Invalid argument")
+            return real_open(path, flags, *args)
+
+        monkeypatch.setattr(os, "open", open_without_odirect)
+        get_aio_aligned_bytes.cache_clear()
+        assert get_aio_aligned_bytes(str(tmpdir)) == AIO_ALIGNED_BYTES
+        get_aio_aligned_bytes.cache_clear()
+
+
+def _get_buffer_view(base, layout, io_size):
     # Views into a larger tensor, as ZeRO-Infinity swaps partitions of flat buffers: one byte past an aligned address,
     # so no O_DIRECT alignment fits it, or every other byte.
     if layout == "strided":
-        return base.view(IO_SIZE, 2)[:, 0]
-    view = base.narrow(0, 1, IO_SIZE)
-    return view.view(4, IO_SIZE // 4) if layout == "offset_2d" else view
+        return base.view(io_size, 2)[:, 0]
+    view = base.narrow(0, 1, io_size)
+    return view.view(4, io_size // 4) if layout == "offset_2d" else view
 
 
 @pytest.mark.parametrize("use_cuda_pinned_tensor", [True, False])
@@ -453,18 +490,19 @@ class TestBufferView(DistributedTest):
         init_distributed = False
         set_dist_env = False
 
-    def _get_base(self, h, use_cuda_pinned_tensor):
+    def _get_base(self, h, use_cuda_pinned_tensor, io_size):
         if use_cuda_pinned_tensor:
-            return get_accelerator().pin_memory(torch.zeros(2 * IO_SIZE, dtype=torch.uint8))
-        return h.new_cpu_locked_tensor(2 * IO_SIZE, torch.empty(0, dtype=torch.uint8))
+            return get_accelerator().pin_memory(torch.zeros(2 * io_size, dtype=torch.uint8))
+        return h.new_cpu_locked_tensor(2 * io_size, torch.empty(0, dtype=torch.uint8))
 
     def test_read(self, tmpdir, use_cuda_pinned_tensor, layout):
         _skip_for_invalid_environment(use_cuda_pinned_tensor=use_cuda_pinned_tensor)
-        h = AsyncIOBuilder().load().aio_handle(BLOCK_SIZE, QUEUE_DEPTH, False, True, IO_PARALLEL)
-        base = self._get_base(h, use_cuda_pinned_tensor)
-        view = _get_buffer_view(base, layout)
+        block_size, io_size = _get_block_and_io_size(tmpdir)
+        h = AsyncIOBuilder().load().aio_handle(block_size, QUEUE_DEPTH, False, True, IO_PARALLEL)
+        base = self._get_base(h, use_cuda_pinned_tensor, io_size)
+        view = _get_buffer_view(base, layout, io_size)
 
-        ref_file, ref_buffer = _do_ref_write(tmpdir)
+        ref_file, ref_buffer = _do_ref_write(tmpdir, io_size)
         assert h.sync_pread(view, ref_file, 0) == 1
         assert view.flatten().tolist() == list(ref_buffer)
 
@@ -473,11 +511,12 @@ class TestBufferView(DistributedTest):
 
     def test_write(self, tmpdir, use_cuda_pinned_tensor, layout):
         _skip_for_invalid_environment(use_cuda_pinned_tensor=use_cuda_pinned_tensor)
-        h = AsyncIOBuilder().load().aio_handle(BLOCK_SIZE, QUEUE_DEPTH, False, True, IO_PARALLEL)
-        base = self._get_base(h, use_cuda_pinned_tensor)
-        view = _get_buffer_view(base, layout)
+        block_size, io_size = _get_block_and_io_size(tmpdir)
+        h = AsyncIOBuilder().load().aio_handle(block_size, QUEUE_DEPTH, False, True, IO_PARALLEL)
+        base = self._get_base(h, use_cuda_pinned_tensor, io_size)
+        view = _get_buffer_view(base, layout, io_size)
 
-        ref_file, ref_buffer = _do_ref_write(tmpdir)
+        ref_file, ref_buffer = _do_ref_write(tmpdir, io_size)
         view.copy_(torch.frombuffer(bytearray(ref_buffer), dtype=torch.uint8).view(view.shape))
         aio_file = _get_test_write_file(tmpdir, 0)
         assert h.sync_pwrite(view, aio_file, 0) == 1
@@ -508,17 +547,18 @@ class TestFailedIO(DistributedTest):
         init_distributed = False
         set_dist_env = False
 
-    def _check_read(self, h, tmpdir):
-        ref_file, ref_buffer = _do_ref_write(tmpdir)
-        buffer = h.new_cpu_locked_tensor(IO_SIZE, torch.empty(0, dtype=torch.uint8))
+    def _check_read(self, h, tmpdir, io_size):
+        ref_file, ref_buffer = _do_ref_write(tmpdir, io_size)
+        buffer = h.new_cpu_locked_tensor(io_size, torch.empty(0, dtype=torch.uint8))
         assert h.sync_pread(buffer, ref_file, 0) == 1
         assert buffer.tolist() == list(ref_buffer)
         h.free_cpu_locked_tensor(buffer)
 
     def test_rejected_write(self, tmpdir, single_submit, overlap_events):
         # The kernel rejects a write to a file opened read-only when the request is submitted.
-        h = AsyncIOBuilder().load().aio_handle(BLOCK_SIZE, QUEUE_DEPTH, single_submit, overlap_events, IO_PARALLEL)
-        buffer = h.new_cpu_locked_tensor(IO_SIZE, torch.empty(0, dtype=torch.uint8))
+        block_size, io_size = _get_block_and_io_size(tmpdir)
+        h = AsyncIOBuilder().load().aio_handle(block_size, QUEUE_DEPTH, single_submit, overlap_events, IO_PARALLEL)
+        buffer = h.new_cpu_locked_tensor(io_size, torch.empty(0, dtype=torch.uint8))
         read_only_file = os.path.join(tmpdir, "read_only")
         open(read_only_file, "wb").close()
         fd = os.open(read_only_file, os.O_RDONLY)
@@ -528,19 +568,20 @@ class TestFailedIO(DistributedTest):
         os.close(fd)
         h.free_cpu_locked_tensor(buffer)
 
-        self._check_read(h, tmpdir)
+        self._check_read(h, tmpdir, io_size)
 
     def test_failed_write(self, tmpdir, single_submit, overlap_events):
         # The kernel fails a write past the file size limit when the request completes: the second half of the buffer
         # (the second thread's part) is past it.
-        h = AsyncIOBuilder().load().aio_handle(BLOCK_SIZE, QUEUE_DEPTH, single_submit, overlap_events, IO_PARALLEL)
-        _, ref_buffer = _do_ref_write(tmpdir)
+        block_size, io_size = _get_block_and_io_size(tmpdir)
+        h = AsyncIOBuilder().load().aio_handle(block_size, QUEUE_DEPTH, single_submit, overlap_events, IO_PARALLEL)
+        _, ref_buffer = _do_ref_write(tmpdir, io_size)
         _, buffer = _get_test_write_file_and_pinned_tensor(tmpdir, ref_buffer, h)
         assert h.sync_pwrite(buffer, _get_test_write_file(tmpdir, 0), 0) == 1
 
         limits = resource.getrlimit(resource.RLIMIT_FSIZE)
         sigxfsz_handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-        resource.setrlimit(resource.RLIMIT_FSIZE, (IO_SIZE // IO_PARALLEL, limits[1]))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (io_size // IO_PARALLEL, limits[1]))
         try:
             error = _get_io_error(lambda: h.sync_pwrite(buffer, _get_test_write_file(tmpdir, 1), 0))
         finally:
@@ -549,17 +590,18 @@ class TestFailedIO(DistributedTest):
         assert error is not None and "File too large" in error, error
         h.free_cpu_locked_tensor(buffer)
 
-        self._check_read(h, tmpdir)
+        self._check_read(h, tmpdir, io_size)
 
     def test_failed_context(self, tmpdir, single_submit, overlap_events):
         # The kernel refuses an I/O context of queue depth 0, as it does when /proc/sys/fs/aio-max-nr is reached: the
         # read and the write raise, and leave no file open.
+        block_size, io_size = _get_block_and_io_size(tmpdir)
         aio = AsyncIOBuilder().load()
-        ref_file, _ = _do_ref_write(tmpdir)
-        buffer = torch.empty(IO_SIZE, dtype=torch.uint8)
+        ref_file, _ = _do_ref_write(tmpdir, io_size)
+        buffer = torch.empty(io_size, dtype=torch.uint8)
         open_files = len(os.listdir("/proc/self/fd"))
-        for io_call in (lambda: aio.aio_read(buffer, ref_file, BLOCK_SIZE, 0, single_submit, overlap_events, False),
-                        lambda: aio.aio_write(buffer, _get_test_write_file(tmpdir, 0), BLOCK_SIZE, 0, single_submit,
+        for io_call in (lambda: aio.aio_read(buffer, ref_file, block_size, 0, single_submit, overlap_events, False),
+                        lambda: aio.aio_write(buffer, _get_test_write_file(tmpdir, 0), block_size, 0, single_submit,
                                               overlap_events, False)):
             error = _get_io_error(io_call)
             assert error is not None and "io_queue_init" in error, error

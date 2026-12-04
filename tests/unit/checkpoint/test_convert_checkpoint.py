@@ -3,6 +3,8 @@
 
 # DeepSpeed Team
 
+# Modified by Hygon Information Technology Co., Ltd., 2026.
+
 import json
 import shutil
 import subprocess

@@ -140,8 +140,8 @@ python ./hybrid_engine/hybrid_engine_test.py
 # pytest --timeout=1400 ./model/Megatron_GPT2/run_func_test.py
 # pytest --timeout=1400 ./model/Megatron_GPT2/run_perf_test.py
 # only support xpu
-python ./perf/adagrad_test.py
-python ./perf/adam_test.py
+python ./benchmarks/cpu_adagrad_bench.py
+python ./benchmarks/cpu_adam_bench.py
 python ./small_model_debugging/partial_offload_test.py
 pytest --timeout=1400 ./torch_compile/test_deepcompile_z3_release.py
 pytest --timeout=1400 ./unit/checkpoint/test_autotp_uc_checkpoint.py
@@ -347,3 +347,24 @@ pytest --timeout=1400 ./unit/v1/zero/test_zero2_gradient_safety.py
 pytest --timeout=1400 ./unit/v1/zero/test_zero3_nvme_offload.py
 pytest --timeout=1400 ./unit/v1/zero/test_zero3_nvme_param_prefetch.py
 pytest --timeout=1400 ./unit/v1/zero/test_zero_offload_accum_precision.py
+
+# 上游 v0.20.2 合并新增的测试（df62f0563）
+pytest --timeout=1400 ./unit/checkpoint/test_affine_transfer_analysis.py
+pytest --timeout=1400 ./unit/checkpoint/test_affine_transfer_calibration.py
+pytest --timeout=1400 ./unit/checkpoint/test_affine_transfer_cost.py
+pytest --timeout=1400 ./unit/comm/test_custom_collective.py
+pytest --timeout=1400 ./unit/module_inject/test_graph_position_regression.py
+pytest --timeout=1400 ./unit/module_inject/test_hf_parity.py
+pytest --timeout=1400 ./unit/module_inject/test_segment_ki_kernels.py
+pytest --timeout=1400 ./unit/ops/adam/test_cpu_adam_threads.py
+pytest --timeout=1400 ./unit/runtime/zero/test_zero_params_to_release_cache.py
+pytest --timeout=1400 ./unit/sequence/test_fpdt_logit_loss.py
+pytest --timeout=1400 ./unit/v1/autotp/test_autotp_inference.py
+pytest --timeout=1400 ./unit/v1/ops/muon/test_muon_conv.py
+pytest --timeout=1400 ./unit/v1/ops/test_reflow_cpu_optimizers.py
+pytest --timeout=1400 ./unit/v1/runtime/test_subchannel_quantization.py
+pytest --timeout=1400 ./unit/v1/sequence_parallelism/test_fpdt_inputs.py
+pytest --timeout=1400 ./unit/v1/zero/test_reflow.py
+pytest --timeout=1400 ./unit/v1/zero/test_superoffload.py
+pytest --timeout=1400 ./unit/v1/zero/test_zero3_unused_param_grads.py
+pytest --timeout=1400 ./unit/v1/zero/test_zero_partial_offload.py

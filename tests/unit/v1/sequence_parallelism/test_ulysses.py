@@ -371,7 +371,7 @@ class TestFPDTAttention(DistributedTest):
                                                             head_dim).permute(1, 2, 0,
                                                                               3).contiguous()  # b, nhead, l, d
 
-        scores = torch.matmul(q, k.transpose(-2, -1)) / torch.sqrt(torch.tensor(head_dim, dtype=torch.half))
+        scores = torch.matmul(q, k.transpose(-2, -1)) / (head_dim**0.5)
 
         causal_mask = torch.triu(torch.ones(d1, d1, device=ds_engine.device), diagonal=1).bool()
         causal_mask = causal_mask.unsqueeze(0).unsqueeze(0)
@@ -383,7 +383,7 @@ class TestFPDTAttention(DistributedTest):
                                                        dist.get_rank()).generate()[0]  # b, l, n, d
 
         assert torch.allclose(
-            fpdt_output, baseline_output_shuffled, rtol=0.01, atol=0.1
+            fpdt_output, baseline_output_shuffled, rtol=1e-2, atol=1e-3
         ), f"rank {dist.get_rank()}, sp size: {dist.get_world_size(spg)}, input_tensor: {input_tensor.shape}, fpdt_input_tensor: {fpdt_input_tensor.shape}, fpdt_output: {fpdt_output.shape},            baseline_output_shuffled: {baseline_output_shuffled.shape},{torch.max(torch.abs(fpdt_output - baseline_output_shuffled))}"
 
 

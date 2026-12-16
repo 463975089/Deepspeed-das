@@ -2423,6 +2423,23 @@ class DeepSpeedEngine(Module):
                                          "created by the engine transform instead of wrapping AutoEPMoELayer modules "
                                          "directly in zero.Init.")
                 if actual_group is not None:
+                    if (dist.get_world_size(group=actual_group) != dist.get_world_size(group=partition_group)
+                            and dist.get_world_size(group=partition_group) == 1):
+                        # zero.Init partitions before the tensor-parallel groups exist, so it falls
+                        # back to the world group; a model whose AutoTP shards consume every rank
+                        # then trains with a one-rank data-parallel group. Such a parameter must
+                        # not be partitioned at all: leaving it sharded makes ZeRO-3 issue real
+                        # all-gathers and reduce-scatters for it on the communicator the
+                        # tensor-parallel collectives use, from its prefetch stream, and the ranks
+                        # deadlock in the first backward instead of failing loudly.
+                        self._unshard_param_for_singleton_dp(param, actual_group, name)
+                        # The unsharded parameter belongs to the engine's group, not the wider
+                        # one it was created under. Everything downstream -- ZeRO's partition
+                        # bookkeeping, the reduce-scatter and the gather -- reads ds_process_group.
+                        param.ds_process_group = partition_group
+                        param.ds_zero_partition_rank = dist.get_rank(group=partition_group)
+                        param.ds_zero_partition_world_size = dist.get_world_size(group=partition_group)
+                        actual_group = partition_group
                     # Keep placement metadata consistent with the actual
                     # partitioning rather than the freshly resolved target.
                     partition_group = actual_group
@@ -2432,6 +2449,31 @@ class DeepSpeedEngine(Module):
             param.ds_zero_partition_process_group = partition_group
             param.ds_zero_partition_rank = dist.get_rank(group=partition_group)
             param.ds_zero_partition_world_size = dist.get_world_size(group=partition_group)
+
+    @staticmethod
+    def _unshard_param_for_singleton_dp(param, source_group, name):
+        """Make a parameter partitioned over a wider group whole again.
+
+        Gathers the parameter over the group it was partitioned on and records it as an
+        unpartitioned ZeRO parameter, which is the state every other parameter of a one-rank
+        data-parallel group is in. All ranks must call this in the same order, so it is only
+        safe from ``_resolve_zero3_param_placement``.
+        """
+        from deepspeed.runtime.zero.partition_parameters import ZeroParamStatus
+        from deepspeed.runtime.swap_tensor.partitioned_param_swapper import PartitionedParamStatus
+        with torch.no_grad():
+            param.all_gather()
+            full = param.data.detach().clone()
+        param.ds_numel = full.numel()
+        param.ds_numel_aligned = full.numel()
+        param.ds_tensor = full.reshape(-1)
+        param.ds_tensor.ds_numel = full.numel()
+        param.ds_tensor.status = PartitionedParamStatus.AVAILABLE
+        param.ds_tensor.final_location = None
+        param.ds_status = ZeroParamStatus.AVAILABLE
+        logger.info(f"ZeRO-3: gathered '{name}' from the {dist.get_world_size(group=source_group)}-rank "
+                    f"partition it was created with (zero.Init runs before the tensor-parallel groups "
+                    "exist) because the engine trains with a one-rank data-parallel group.")
 
     # check if parameters are duplicated in optimizer param_groups
     def _check_for_duplicates(self, optimizer):

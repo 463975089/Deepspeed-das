@@ -93,7 +93,7 @@ jobs:
             # The job template injects /dev/kfd, /dev/dri/renderD* and /opt/hyhal, and the
             # arc-runners namespace rejects privileged pods. Do not add --privileged, --device,
             # --ipc=host or hostPath volumes here.
-            image: ${{ inputs.image || vars.IMAGE_DTK2610 }}
+            image: ${{ inputs.image || vars.IMAGE_DTK2704 }}
         steps:
             # PR runs test the latest base branch with the PR head merged on top by
             # setup_hcu.sh; dispatch uses the branch picked in the UI (plus pr-number when given).
@@ -148,7 +148,7 @@ jobs:
         runs-on: hygon-bw1100-4card
         timeout-minutes: 60
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2610 }}
+            image: ${{ inputs.image || vars.IMAGE_DTK2704 }}
         env:
             HIP_VISIBLE_DEVICES: 0,1,2,3
             CUDA_VISIBLE_DEVICES: 0,1,2,3
@@ -201,6 +201,19 @@ jobs:
                 source /opt/dtk/env.sh
                 bash tests/run_test_smoke.sh
 
+            - name: Summarize test results
+              if: always()
+              shell: bash
+              run: python3 .github/scripts/parse_junit.py "${REPORTS_DIR}" --no-fail
+
+            - name: Upload test reports
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                name: hcu-test-reports-smoke-${{ github.run_id }}
+                path: ${{ env.REPORTS_DIR }}
+                if-no-files-found: ignore
+
     # Full suite, split by card count. run_test_<N>gpu.sh holds the targets whose maximum
     # world_size is N (the 3-GPU targets are folded into run_test_4gpu.sh), and the
     # 1-GPU/2-GPU buckets are further split into shard scripts that matrix runs in
@@ -211,10 +224,9 @@ jobs:
     #   4card   26 targets, maxRunners 2 -> one job (3-GPU targets ride along)
     #   8card    5 targets, maxRunners 1 -> one job
     test-1card:
-        name: Test (1 card, ${{ matrix.shard }})
+        name: Test (1 card, ${{ matrix.shard }}, ${{ matrix.runner }})
         needs: [decide, build]
         if: needs.decide.outputs.run == 'true' && github.event_name != 'pull_request_target'
-        runs-on: hygon-bw1100-1card
         timeout-minutes: 3600
         strategy:
             # A failing shard must not cancel its siblings: the point of splitting is that
@@ -222,8 +234,10 @@ jobs:
             fail-fast: false
             matrix:
                 shard: ['1', '2']
+                runner: ['hygon-bw1100-1card', 'hygon-bw1000-1card']
+        runs-on: ${{ matrix.runner }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2610 }}
+            image: ${{ inputs.image || vars.IMAGE_DTK2704 }}
         env:
             HIP_VISIBLE_DEVICES: 0
             CUDA_VISIBLE_DEVICES: 0
@@ -270,6 +284,11 @@ jobs:
                 source /opt/dtk/env.sh
                 bash tests/run_test_1gpu_${{ matrix.shard }}.sh
 
+            - name: Summarize test results
+              if: always()
+              shell: bash
+              run: python3 .github/scripts/parse_junit.py "${REPORTS_DIR}" --no-fail
+
             # The two targets that need an older transformers version swap it in
             # themselves at the end of the last 1-GPU shard (see gen_run_test_buckets.py).
             # The bucket scripts skip themselves when the pod has fewer cards than they
@@ -279,22 +298,23 @@ jobs:
               uses: actions/upload-artifact@v4
               with:
                 # upload-artifact v4 requires a unique name per job.
-                name: hcu-test-reports-1card-shard${{ matrix.shard }}-${{ github.run_id }}
+                name: hcu-test-reports-1card-shard${{ matrix.shard }}-${{ matrix.runner }}-${{ github.run_id }}
                 path: ${{ env.REPORTS_DIR }}
                 if-no-files-found: ignore
 
     test-2card:
-        name: Test (2 card, ${{ matrix.shard }})
+        name: Test (2 card, ${{ matrix.shard }}, ${{ matrix.runner }})
         needs: [decide, build]
         if: needs.decide.outputs.run == 'true' && github.event_name != 'pull_request_target'
-        runs-on: hygon-bw1100-2card
         timeout-minutes: 3600
         strategy:
             fail-fast: false
             matrix:
                 shard: ['1', '2']
+                runner: ['hygon-bw1100-2card', 'hygon-bw1000-2card']
+        runs-on: ${{ matrix.runner }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2610 }}
+            image: ${{ inputs.image || vars.IMAGE_DTK2704 }}
         env:
             HIP_VISIBLE_DEVICES: 0,1
             CUDA_VISIBLE_DEVICES: 0,1
@@ -343,22 +363,31 @@ jobs:
                 "tests/unit/runtime/zero/test_zero_tensor_fragment.py"
                 bash tests/run_test_2gpu_${{ matrix.shard }}.sh
 
+            - name: Summarize test results
+              if: always()
+              shell: bash
+              run: python3 .github/scripts/parse_junit.py "${REPORTS_DIR}" --no-fail
+
             - name: Upload test reports
               if: always()
               uses: actions/upload-artifact@v4
               with:
-                name: hcu-test-reports-2card-shard${{ matrix.shard }}-${{ github.run_id }}
+                name: hcu-test-reports-2card-shard${{ matrix.shard }}-${{ matrix.runner }}-${{ github.run_id }}
                 path: ${{ env.REPORTS_DIR }}
                 if-no-files-found: ignore
 
     test-4card:
-        name: Test (3-4 card)
+        name: Test (3-4 card, ${{ matrix.runner }})
         needs: [decide, build]
         if: needs.decide.outputs.run == 'true' && github.event_name != 'pull_request_target'
-        runs-on: hygon-bw1100-4card
         timeout-minutes: 3600
+        strategy:
+            fail-fast: false
+            matrix:
+                runner: ['hygon-bw1100-4card', 'hygon-bw1000-4card']
+        runs-on: ${{ matrix.runner }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2610 }}
+            image: ${{ inputs.image || vars.IMAGE_DTK2704 }}
         env:
             HIP_VISIBLE_DEVICES: 0,1,2,3
             CUDA_VISIBLE_DEVICES: 0,1,2,3
@@ -406,23 +435,32 @@ jobs:
                 source /opt/dtk/env.sh
                 bash tests/run_test_4gpu.sh
 
+            - name: Summarize test results
+              if: always()
+              shell: bash
+              run: python3 .github/scripts/parse_junit.py "${REPORTS_DIR}" --no-fail
+
             - name: Upload test reports
               if: always()
               uses: actions/upload-artifact@v4
               with:
-                name: hcu-test-reports-4card-${{ github.run_id }}
+                name: hcu-test-reports-4card-${{ matrix.runner }}-${{ github.run_id }}
                 path: ${{ env.REPORTS_DIR }}
                 if-no-files-found: ignore
 
     # The 8-card pool caps at a single Runner, so its targets run one after another.
     test-8card:
-        name: Test (8 card)
+        name: Test (8 card, ${{ matrix.runner }})
         needs: [decide, build]
         if: needs.decide.outputs.run == 'true' && github.event_name != 'pull_request_target'
-        runs-on: hygon-bw1100-8card
         timeout-minutes: 360
+        strategy:
+            fail-fast: false
+            matrix:
+                runner: ['hygon-bw1100-8card', 'hygon-bw1000-8card']
+        runs-on: ${{ matrix.runner }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2610 }}
+            image: ${{ inputs.image || vars.IMAGE_DTK2704 }}
         env:
             HIP_VISIBLE_DEVICES: 0,1,2,3,4,5,6,7
             CUDA_VISIBLE_DEVICES: 0,1,2,3,4,5,6,7
@@ -469,10 +507,46 @@ jobs:
                 source /opt/dtk/env.sh
                 bash tests/run_test_8gpu.sh
 
+            - name: Summarize test results
+              if: always()
+              shell: bash
+              run: python3 .github/scripts/parse_junit.py "${REPORTS_DIR}" --no-fail
+
             - name: Upload test reports
               if: always()
               uses: actions/upload-artifact@v4
               with:
-                name: hcu-test-reports-8card-${{ github.run_id }}
+                name: hcu-test-reports-8card-${{ matrix.runner }}-${{ github.run_id }}
                 path: ${{ env.REPORTS_DIR }}
                 if-no-files-found: ignore
+
+    # Smoke only runs on pull_request_target; nightly and manual dispatch have no
+    # smoke reports, so skip publishing there instead of failing on a missing artifact.
+    publish-test-results:
+        name: Publish smoke test results
+        needs: smoke
+        if: always() && needs.smoke.result != 'skipped'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            actions: read
+            checks: write
+            pull-requests: write
+        steps:
+            - name: Download test reports
+              id: download-reports
+              continue-on-error: true
+              uses: actions/download-artifact@v4
+              with:
+                  name: hcu-test-reports-smoke-${{ github.run_id }}
+                  path: reports
+
+            # EnricoMi/publish-unit-test-result-action v2 is a Docker action, so the
+            # runner needs Docker; the GitHub-hosted ubuntu-latest runner provides it.
+            - name: Publish unit test results
+              if: steps.download-reports.outcome == 'success'
+              uses: EnricoMi/publish-unit-test-result-action@v2
+              with:
+                  files: reports/*.xml
+                  comment_title: PR 测试结果
+                  check_name: 单元测试结果

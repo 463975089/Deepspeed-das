@@ -6,6 +6,9 @@ set -euo pipefail
 
 TESTS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SMOKE_TIMEOUT=${SMOKE_TIMEOUT:-300}
+# CI sets REPORTS_DIR so the smoke run also emits JUnit XML for the job
+# summary; unset locally the script just prints.
+REPORTS_DIR="${REPORTS_DIR:-}"
 
 cd "${TESTS_DIR}"
 
@@ -17,7 +20,13 @@ printf '%s\n' '[smoke] 加速器初始化'
 )
 
 printf '%s\n' '[smoke] 核心配置、运行时、分布式、检查点和编译'
+SMOKE_PYTEST_ARGS=()
+if [ -n "${REPORTS_DIR}" ]; then
+    mkdir -p "${REPORTS_DIR}"
+    SMOKE_PYTEST_ARGS+=(--junitxml="${REPORTS_DIR}/run_test_smoke.xml")
+fi
 pytest --timeout="${SMOKE_TIMEOUT}" \
+    ${SMOKE_PYTEST_ARGS[@]+"${SMOKE_PYTEST_ARGS[@]}"} \
     ./unit/runtime/test_ds_config_model.py \
     ./unit/runtime/zero/test_zero_config.py \
     ./unit/runtime/pipe/test_pipe_schedule.py \

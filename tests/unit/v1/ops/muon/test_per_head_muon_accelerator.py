@@ -56,6 +56,18 @@ def _column_parallel_shards(tensor, tp):
     rows = tensor.shape[0] // tp
     return [tensor[r * rows:(r + 1) * rows].contiguous() for r in range(tp)]
 
+from deepspeed.runtime.zero.muon.original_muon import ns_compute_dtype
+
+def _assert_bitwise_equivalent(actual, expected, ns_method):
+    # The per-head math is identical; only the batched normalization reduction can differ in its
+    # last bits, which fp16/bf16 Newton-Schulz amplifies over its iterations. Allow a few ulps of
+    # the compute dtype at each element's own magnitude: the reduction order (and thus the number
+    # of ulps) varies by GPU/kernel, while a wrong head count is ~30% off
+    # (see test_a_stale_head_count_splits_heads_in_half).
+    eps = torch.finfo(ns_compute_dtype(ns_method)).eps
+    a, e = actual.float(), expected.float()
+    atol = 4 * eps * e.abs().max().item()
+    assert torch.allclose(a, e, rtol=4 * eps, atol=atol), (a - e).abs().max().item()
 
 @pytest.mark.parametrize("ns_method", ["gram", "standard"])
 @pytest.mark.parametrize("tp", [2, 4])
@@ -67,7 +79,7 @@ def test_per_head_on_a_shard_is_the_shard_of_per_head(grad, ns_method, tp):
         for shard in _column_parallel_shards(grad, tp)
     ])
 
-    assert torch.equal(sharded, whole)
+    _assert_bitwise_equivalent(sharded, whole, ns_method)
 
 
 @pytest.mark.parametrize("ns_method", ["gram", "standard"])
@@ -95,7 +107,9 @@ def test_a_stale_head_count_splits_heads_in_half(grad):
     correct = _per_head_orthogonalize(shard.clone(), HEADS // 2, STEPS, "gram")
     stale = _per_head_orthogonalize(shard.clone(), HEADS, STEPS, "gram")
 
-    assert torch.equal(correct, whole[:shard.shape[0]])
+    # The shard is orthogonalized as a batch of HEADS // 2 heads against HEADS in the whole, so the
+    # batched normalization reduction can differ in its last bit; compare within that rounding.
+    _assert_bitwise_equivalent(correct, whole[:shard.shape[0]], "gram")
     assert _relative(stale, whole[:shard.shape[0]]) > 0.1
 
 

@@ -103,8 +103,14 @@ def test_reflow_builder_rejects_non_avx_cpu(builder, monkeypatch):
 
 @pytest.mark.parametrize("builder", [ReflowCPUAdamBuilder, ReflowCPULionBuilder])
 def test_reflow_builder_falls_back_to_avx2_when_avx512_is_incomplete(builder, monkeypatch):
+    from types import SimpleNamespace
     from deepspeed.ops.op_builder.cpu.builder import CPUOpBuilder
+    import deepspeed.accelerator as ds_accel
 
+    # This case pins the SIMD-width fallback, not the accelerator gate. A ROCm
+    # host reports name="cuda" with a HIP version, which is_compatible() rejects
+    # as an unvalidated configuration.
+    monkeypatch.setattr(ds_accel, "get_accelerator", lambda: SimpleNamespace(_name="cpu"))
     monkeypatch.setattr(CPUOpBuilder, "simd_width", lambda self: "-D__AVX512__")
     monkeypatch.setattr(builder, "_cpu_flags", lambda self: {"avx2", "fma", "f16c", "avx512f"})
     assert builder().simd_width() == "-D__AVX256__"
@@ -123,7 +129,9 @@ def test_reflow_builder_rejects_missing_fma(builder, monkeypatch):
 @pytest.mark.parametrize("builder", [ReflowCPUAdamBuilder, ReflowCPULionBuilder])
 def test_reflow_builder_rejects_unvalidated_accelerator(builder, monkeypatch):
     from types import SimpleNamespace
-    import accelerator
+    # The builder falls back to deepspeed.accelerator when no top-level accelerator
+    # package provides get_accelerator (as in an installed layout or under pytest).
+    import deepspeed.accelerator as accelerator
 
     monkeypatch.setattr(accelerator, "get_accelerator", lambda: SimpleNamespace(_name="npu"))
     assert not builder().is_compatible()
@@ -148,7 +156,10 @@ def test_reflow_extension_is_independent(normal, reflow, symbol):
 def test_standard_cpu_optimizer_builders_do_not_include_reflow():
     import ast
     import pathlib
-    import op_builder
+    try:
+        import op_builder
+    except ImportError:
+        import deepspeed.ops.op_builder as op_builder
 
     for path in pathlib.Path(op_builder.__file__).parent.rglob("*.py"):
         if path.name not in ("cpu_adam.py", "cpu_lion.py"):

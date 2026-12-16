@@ -15,8 +15,13 @@ class DS_BERTContainer(BaseTransformerContainer):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
+        # transformers >= 5 consumes the layer output directly (BertEncoder does
+        # hidden_states = layer_module(...) with no [0] indexing), while older
+        # versions expect the legacy (output, attn_mask) tuple.
+        from packaging import version
+        import transformers
+        self.return_tuple = version.parse(transformers.__version__) < version.parse("5.0")
         # All model specific things should be defined here instead of the base class.
-        self.return_tuple = True
         self.triangular_masking = False
         self.use_triton = kwargs['config'].use_triton and deepspeed.HAS_TRITON
 

@@ -1223,6 +1223,8 @@ class TestReflowPrecisionValidation(DistributedTest):
     @pytest.mark.parametrize("dtype", [torch.float32])
     @pytest.mark.parametrize("fp16_supported", [False, True])
     def test_rejects_zero_init_model_with_unsupported_dtype(self, dtype, fp16_supported):
+        if not deepspeed.ops.__compatible_ops__.get(ReflowCPUAdamBuilder.NAME, False):
+            pytest.skip("the ReFlow CPU Adam builder is not supported on this accelerator")
         # zero.Init bypasses the engine's model cast, so its actual parameters must still be half precision.
         config = get_variant_config(reflow=True, variant="offload_param")
         with patch.object(get_accelerator(), "is_fp16_supported", return_value=fp16_supported):

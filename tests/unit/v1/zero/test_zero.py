@@ -2365,6 +2365,12 @@ class TestZero3CpuAdamGradScale(DistributedTest):
             assert torch.equal(a, b)
 
 
+def _cpu_adam_copy_supported():
+    from deepspeed.ops.adam import DeepSpeedCPUAdam
+    param = torch.nn.Parameter(torch.zeros(1))
+    return DeepSpeedCPUAdam([param], lr=1e-3).copy_supported()
+
+
 @pytest.mark.skipif(not get_accelerator().is_bf16_supported(), reason="bf16 is not supported on this accelerator")
 @pytest.mark.parametrize("ratio", [1.0, 0.5])
 class TestZero3CpuAdamCopyBack(DistributedTest):
@@ -2377,6 +2383,8 @@ class TestZero3CpuAdamCopyBack(DistributedTest):
     def test(self, ratio):
         if get_accelerator().device_name() == "cpu":
             pytest.skip("on the CPU accelerator the partitions never leave the host, so there is nothing to copy back")
+        if not _cpu_adam_copy_supported():
+            pytest.skip("this CPU Adam build cannot write the bfloat16 copy (needs AVX512, NEON or the scalar kernel)")
         calls = []
 
         def record(optimizer):

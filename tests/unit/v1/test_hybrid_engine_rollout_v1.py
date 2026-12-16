@@ -1136,6 +1136,30 @@ def _random_request(batch_size, prompt_len, device):
     return RolloutRequest(prompt_ids.to(device), torch.ones_like(prompt_ids).to(device))
 
 
+def _assert_generate_matches(output_ids, generated, scores, prompt_len):
+    """Greedy tokens must match generate(), except where bf16 rounds the best two candidates together.
+
+    Under autocast the logits are bf16, so two candidates closer than one bf16 ulp become equal and
+    kernels that differ in the last rounding step can pick either one. The rollout's token is accepted
+    only when generate()'s own logits put it within that rounding error of the best candidate.
+    """
+    assert len(output_ids) == len(generated), (len(output_ids), len(generated))
+    for row, (actual_row, expected_row) in enumerate(zip(output_ids, generated)):
+        for pos, (actual_token, expected_token) in enumerate(zip(actual_row, expected_row)):
+            if actual_token == expected_token:
+                continue
+            step = pos - prompt_len
+            assert step >= 0, (f"row {row} position {pos} differs inside the prompt: "
+                               f"{actual_token} != {expected_token}")
+            logits = scores[step][row].float()
+            best = logits.max()
+            tolerance = torch.finfo(torch.bfloat16).eps * max(abs(float(best)), 1.0)
+            gap = float(best - logits[actual_token])
+            assert gap <= tolerance, (f"row {row} position {pos}: rollout picked {actual_token}, "
+                                      f"generate() picked {expected_token}, logit gap {gap} exceeds "
+                                      f"the bf16 tie tolerance {tolerance}")
+
+
 @pytest.mark.parametrize("use_graph_capture, continuous_batch_size", [(True, None), (True, 2), (False, 2)])
 @pytest.mark.parametrize("supports_cache_class", [None, True])
 def test_rollout_under_autocast_matches_hf_generate(use_graph_capture, continuous_batch_size, supports_cache_class):
@@ -1164,9 +1188,12 @@ def test_rollout_under_autocast_matches_hf_generate(use_graph_capture, continuou
                                       max_new_tokens=new_tokens,
                                       do_sample=False,
                                       eos_token_id=None,
-                                      pad_token_id=0)
+                                      pad_token_id=0,
+                                      output_scores=True,
+                                      return_dict_in_generate=True)
 
-    assert output.input_ids.tolist() == expected.tolist()
+    _assert_generate_matches(output.input_ids.tolist(), expected.sequences.tolist(), expected.scores,
+                             request.prompt_ids.shape[1])
 
 
 def test_static_graph_is_recaptured_when_autocast_changes(monkeypatch):
@@ -1200,8 +1227,11 @@ def test_static_graph_is_recaptured_when_autocast_changes(monkeypatch):
                                       max_new_tokens=new_tokens,
                                       do_sample=False,
                                       eos_token_id=None,
-                                      pad_token_id=0)
-        assert output.input_ids.tolist() == expected.tolist()
+                                      pad_token_id=0,
+                                      output_scores=True,
+                                      return_dict_in_generate=True)
+        _assert_generate_matches(output.input_ids.tolist(), expected.sequences.tolist(), expected.scores,
+                                 request.prompt_ids.shape[1])
 
     for _ in range(2):
         generate_and_compare()

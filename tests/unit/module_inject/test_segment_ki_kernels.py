@@ -68,12 +68,22 @@ def _rand_bf16(*shape, device=DEV):
     return torch.randn(*shape, dtype=torch.float32, device=device).bfloat16()
 
 
+def _fused_glu_available() -> bool:
+    """True when the CUDA-only fused_glu kernels can be JIT-built on this backend."""
+    try:
+        from deepspeed.ops.op_builder import FusedGLUBuilder
+        return FusedGLUBuilder().is_compatible()
+    except Exception:
+        return False
+
+
 # ---------------------------------------------------------------------------
 # 1. Kernel vs reference consistency (GPU)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.skipif(not GPU_AVAILABLE, reason="non-CPU device required")
+@pytest.mark.skipif(not _fused_glu_available(), reason="fused_glu kernels require a CUDA build")
 class TestKernelReferenceConsistency:
 
     def test_gated_norm(self):
@@ -422,10 +432,17 @@ class TestLmHeadSplitsOverTheTensorParallelGroup(DistributedTest):
                 self.mp_group = mp_group
 
         group = dist.new_group(ranks=[0, 1])
-        model = self._head()
+        # The vocab-parallel head all-gathers through the NCCL group, which has no CPU backend,
+        # so the weights and the input must live on the accelerator.
+        model = self._head().to(DEV)
         model.o_proj = RowParallel(group)
         self._install(model)
-        hidden = torch.randn(2, 1, 32, dtype=torch.bfloat16, generator=torch.Generator().manual_seed(1))
+        hidden = torch.randn(2,
+                             1,
+                             32,
+                             dtype=torch.bfloat16,
+                             device=DEV,
+                             generator=torch.Generator(device=DEV).manual_seed(1))
 
         with torch.no_grad():
             logits = model.lm_head(hidden)
@@ -545,6 +562,7 @@ class TestRolloutTrainRollout:
         # still exercise the post-training generate path end-to-end
         rollout.generate(req, greedy)
 
+    @pytest.mark.skipif(not _fused_glu_available(), reason="fused_glu kernels require a CUDA build")
     def test_grouped_gemm_small_batch(self):
         """Grouped GEMM vs reference: the multi-matrix single-launch kernels
         for decode batches 2..32 (concat and GLU-paired variants)."""
@@ -572,6 +590,7 @@ class TestRolloutTrainRollout:
             ref_glu = ref.grouped_linear(x.float(), [gw.float(), uw.float()], True)[0]
             torch.testing.assert_close(glu.float(), ref_glu, atol=5e-2, rtol=5e-2)
 
+    @pytest.mark.skipif(not _fused_glu_available(), reason="fused_glu kernels require a CUDA build")
     def test_grouped_gemm_rejects_out_of_range(self):
         import pytest as _pytest
         x = _rand_bf16(32, 64)
@@ -580,6 +599,7 @@ class TestRolloutTrainRollout:
             # 7 weights exceeds the dispatcher's supported range (1..6)
             _op().grouped_linear(x, [w] * 7, False)
 
+    @pytest.mark.skipif(not _fused_glu_available(), reason="fused_glu kernels require a CUDA build")
     def test_grouped_linear_dispatcher(self):
         """The portable interface entry: weight count x batch routing vs the
         reference for every combination (gemv / grouped / aten composite)."""
@@ -752,6 +772,7 @@ class TestArenaWeightViews:
         assert capture_count == 3
         rollout.shutdown()
 
+    @pytest.mark.skipif(not _fused_glu_available(), reason="fused_glu kernels require a CUDA build")
     def test_glu_only_model_refresh_clears_backend_cat_cache(self):
         """GLU-only (dense) models carry the backend handle on _ki_dual_op;
         segki_refresh must still reach the process-wide g_glu_cat_cache
@@ -859,6 +880,7 @@ class TestArenaWeightViews:
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="native kernels are CUDA-only")  #ignore-cuda
+@pytest.mark.skipif(not _fused_glu_available(), reason="fused_glu kernels require a CUDA build")
 class TestAmpereGlueReferences:
     """Direct reference anchors for the glue kernels that entered after the
     original ten: the Ampere GLU epilogue and the scan head-repeat."""

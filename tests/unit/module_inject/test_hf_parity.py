@@ -119,7 +119,17 @@ class TestMLPParity:
         torch.testing.assert_close(x1.grad.float(), x2.grad.float(), atol=GATOL, rtol=GRTOL)
 
 
+def _fused_glu_available() -> bool:
+    """True when the CUDA-only fused_glu kernels can be JIT-built on this backend."""
+    try:
+        from deepspeed.ops.op_builder import FusedGLUBuilder
+        return FusedGLUBuilder().is_compatible()
+    except Exception:
+        return False
+
+
 @pytest.mark.skipif(get_accelerator().device_name() == "cpu", reason="non-CPU device required")
+@pytest.mark.skipif(not _fused_glu_available(), reason="fused_glu kernels require a CUDA build")
 class TestFusedAddNormVsHFFormula:
     """The reviewer's rounding-order case: HF materializes the residual sum
     in bf16 before the norm; the kernel keeps the fp32 sum for the output

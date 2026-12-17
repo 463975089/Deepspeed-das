@@ -1,50 +1,78 @@
 # DeepSpeed for Hygon
 
-DeepSpeed for Hygon 基于 DeepSpeed 官方版本开发，并包含海光针对海光软硬件环境维护的适配修改。
+## 开源声明
 
-## 上游来源
+本仓库基于官方 DeepSpeed 项目，包含海光（Hygon）维护的定制修改。
 
-- **上游项目：** [DeepSpeed](https://github.com/deepspeedai/DeepSpeed)
-- **上游版本：** [v0.19.7](https://github.com/deepspeedai/DeepSpeed/tree/v0.19.7)
-- **上游提交：** [`f5af15c2b4da10411e340850c00ba0cb5b14fd87`](https://github.com/deepspeedai/DeepSpeed/commit/f5af15c2b4da10411e340850c00ba0cb5b14fd87)
-- **上游文档：** [DeepSpeed v0.19.7 文档](https://github.com/deepspeedai/DeepSpeed/tree/v0.19.7/docs)
-- **上游 README 备份：** [README_ORIGIN.md](README_ORIGIN.md)
-- **开源许可证：** Apache License 2.0
+- 上游项目：DeepSpeed
+- 上游仓库：[deepspeedai/DeepSpeed](https://github.com/deepspeedai/DeepSpeed)
+- 上游分支：master
+- 上游版本：v0.20.3
+- 上游提交：[`9ffa2e8db06b404ff9e4d110656aacb6c6f405b4`](https://github.com/deepspeedai/DeepSpeed/commit/9ffa2e8db06b404ff9e4d110656aacb6c6f405b4)
+- 上游 README 原文：[README_ORIGIN.md](README_ORIGIN.md)
+- DeepSpeed 主项目许可证：Apache-2.0，完整条款见 [LICENSE](LICENSE)
+- 第三方来源和许可证：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-本仓库保留 `README_ORIGIN.md`，用于查阅和对比上游内容。该文件沿用上游原文，不作为本项目的版本发布说明。
+`README_ORIGIN.md` 保留上游 README 参考副本，供来源对照。
+本仓库保留 DeepSpeed 原有的版权声明、许可条款和免责声明；第三方组件适用各自的许可证。
 
-本仓库在 [LICENSE](LICENSE) 中保留 DeepSpeed 原有的版权声明、许可条款和免责声明。适用的第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Modified by Hygon Information Technology Co., Ltd.
+Copyright (c) 2026 Hygon Information Technology Co., Ltd.
 
-## 海光适配范围
+## 修改范围
 
-海光信息技术股份有限公司维护本仓库中面向海光软硬件环境的适配修改，主要包括：
+本仓库的修改包括 HCU/DTK 平台适配、构建和依赖配置、算子与内核适配，
+以及 DeepSpeed 加速器、通信、ZeRO、推理、编译和相关测试的适配调整。
+这些内容包含 Hygon 新增、上游移植和第三方集成，具体贡献见 THIRD_PARTY_NOTICES.md，
+不表示上述第三方项目或全部实现由 Hygon 原创。
 
-- 海光后端集成；
-- 构建与打包调整；
-- 算子和内核适配；
-- 相关文档与元数据更新。
+## 版本与配套
 
-除非源文件或第三方声明另有说明，源自上游 DeepSpeed 的文件继续遵循相应的上游许可条款。
+当前 master 是开发源码，版本号不代表已经发布的 HCU 安装包或已验证的软硬件配套。
+安装包的 Python、DTK、驱动和硬件配套以对应发行说明为准。
 
-## 构建与安装
-### 预依赖
-使用前请确认已准备好基于海光环境包括驱动，dtk等组件
-### 构建说明
-请按照对应海光 DeepSpeed 发行版本提供的发布说明或打包文档完成构建和安装。平台构建说明见 [docs/build.md](docs/build.md)。如需了解 DeepSpeed 的通用构建方法，请参阅[上游文档](https://github.com/deepspeedai/DeepSpeed/tree/v0.19.7/docs)或 [README_ORIGIN.md](README_ORIGIN.md)。
-### 验证
-安装完成后，可运行以下命令检查软件包是否能够正常导入，并查看版本号：
+HCU 环境和相关资料可在[开发者平台](https://developer.sourcefind.cn/)查询。
+相关公开项目见 [HYGON-AI/Deepspeed-das](https://github.com/HYGON-AI/Deepspeed-das)。
+
+## 安装和源码构建
+
+使用已发布 wheel 时，选择与发行说明及 Python 环境匹配的文件：
+
+```bash
+python -m pip install /path/to/deepspeed-<version>-<python>-<platform>.whl
+```
+
+源码构建的环境要求和选项见 [docs/build.md](docs/build.md)、
+[CONTRIBUTING.md](CONTRIBUTING.md) 及仓库当前构建配置。
+
+HCU 构建使用已安装的 DTK：加载 DTK 环境（例如 `source /opt/dtk/env.sh`），
+按 [docs/build.md](docs/build.md) 安装依赖，并使用相应的 `DS_BUILD_*`
+开关通过 `setup.py` 或 `pip wheel` 构建。外置运行库和可选依赖的来源见第三方清单，
+不能据本说明推断开发版本已完成构建、功能或性能验证。
+
+安装完成后可检查版本：
 
 ```bash
 python -c "import deepspeed; print(deepspeed.__version__)"
 ```
 
-## 参考资料
+## 相关链接
 
-- [DeepSpeed 官方仓库](https://github.com/deepspeedai/DeepSpeed)
-- [DeepSpeed v0.19.7 源代码](https://github.com/deepspeedai/DeepSpeed/tree/v0.19.7)
-- [上游 README 备份](README_ORIGIN.md)
+- [DeepSpeed 官方文档](https://www.deepspeed.ai/)
+- [DeepSpeed 上游 master](https://github.com/deepspeedai/DeepSpeed/tree/master)
+- [Hygon 开发者平台](https://developer.sourcefind.cn/)
+- [光源社区](https://sourcefind.cn/)
 
-## License
-本仓库许可证以为 [Apache License 2.0](LICENSE)，保留 DeepSpeed 原有的版权声明、许可条款和免责声明。适用的第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-Copyright (c) 2026 Hygon Information Technology Co., Ltd.
-Hygon 的版权声明仅适用于其新增或修改内容，不替代 ROCm、NVIDIA 或其他上游作者的版权声明。
+## HCU build and wheel entry points
+
+After preparing the Python/compiler environment and installing DTK, build the
+package from source using the steps in [docs/build.md](docs/build.md). For HCU,
+load the installed DTK environment (for example, `source /opt/dtk/env.sh`), install
+the requirements, and run `setup.py` with the desired `DS_BUILD_*` options.
+Python packages such as PyTorch and other dependencies must match the release
+notes for the target DTK version.
+
+DTK runtime libraries remain external; load the installed DTK environment when
+running the wheel. Third-party runtime libraries and optional dependencies
+follow the published HCU distribution policy. Their versions and redistribution
+materials must match the delivered packages.

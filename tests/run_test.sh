@@ -1,6 +1,3 @@
-# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
-# SPDX-License-Identifier: Apache-2.0
-
 cd ./accelerator
 pytest ./
 cd ..
@@ -368,3 +365,13 @@ pytest --timeout=1400 ./unit/v1/zero/test_reflow.py
 pytest --timeout=1400 ./unit/v1/zero/test_superoffload.py
 pytest --timeout=1400 ./unit/v1/zero/test_zero3_unused_param_grads.py
 pytest --timeout=1400 ./unit/v1/zero/test_zero_partial_offload.py
+
+# 上游 v0.20.3 合并新增的测试（9ffa2e8db）
+python ./benchmarks/bench_graph_capture_ladder.py
+pytest --timeout=1400 ./unit/accelerator/test_cuda_accelerator.py
+pytest --timeout=1400 ./unit/ops/transformer/inference/test_triton_flash_attn.py
+pytest --timeout=1400 ./unit/runtime/test_indexed_dataset.py
+pytest --timeout=1400 ./unit/v1/activation_checkpointing/test_attention_stash.py
+pytest --timeout=1400 ./unit/v1/zero/test_quantized_nontrainable.py
+pytest --timeout=1400 ./unit/v1/zero/test_torch_autocast_engine_isolation.py
+pytest --timeout=1400 ./unit/v1/zero/test_zero_optimizer_state_after_load.py

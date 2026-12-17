@@ -3,6 +3,8 @@
 
 # DeepSpeed Team
 
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# Modified by Hygon Information Technology Co., Ltd., 2026.
 from types import SimpleNamespace
 
 import pytest
@@ -773,6 +775,33 @@ class TestUlyssesKVHeadCount(DistributedTest):
         output = single_all_to_all(self._tagged(3), 2, 1, 0, sp_group, num_kv_heads=3)
 
         assert output.shape[2] == [2, 1][rank]
+
+    def test_uneven_heads_with_explicit_process_group(self, monkeypatch):
+        monkeypatch.setattr(groups, 'mpu', None)
+        monkeypatch.setattr(groups, 'mesh_device', None)
+        sp_group = dist.new_group(ranks=[0, 1])
+        all_to_all = dist.all_to_all_single
+
+        def checked_all_to_all(output, tensor, output_split_sizes, input_split_sizes, group):
+            # Report mismatched splits on both ranks before passing them to the backend.
+            splits = torch.tensor([input_split_sizes, output_split_sizes], device=tensor.device)
+            gathered = [torch.empty_like(splits) for _ in range(self.world_size)]
+            dist.all_gather(gathered, splits, group=group)
+            matrix = torch.stack(gathered)
+            torch.testing.assert_close(matrix[:, 0, :], matrix[:, 1, :].T)
+            return all_to_all(output, tensor, output_split_sizes, input_split_sizes, group=group)
+
+        monkeypatch.setattr(dist, 'all_to_all_single', checked_all_to_all)
+        device = get_accelerator().current_device_name()
+        rank = dist.get_rank(group=sp_group)
+        query = (torch.arange(24, device=device, dtype=torch.float32) + 24 * rank).reshape(1, 4, 3, 2)
+        query.requires_grad_()
+        attention = DistributedAttention(lambda q, k, v: q + k + v, sp_group, gather_idx=1)
+
+        output = attention(query, query, query, 0)
+        torch.testing.assert_close(output, 3 * query)
+        output.sum().backward()
+        torch.testing.assert_close(query.grad, torch.full_like(query, 3))
 
 
 @pytest.mark.parametrize('batch_dim_idx', [0, 1])

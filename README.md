@@ -7,8 +7,6 @@
 - 上游项目：DeepSpeed
 - 上游仓库：[deepspeedai/DeepSpeed](https://github.com/deepspeedai/DeepSpeed)
 - 上游分支：master
-- 上游版本：v0.20.3
-- 上游提交：[`9ffa2e8db06b404ff9e4d110656aacb6c6f405b4`](https://github.com/deepspeedai/DeepSpeed/commit/9ffa2e8db06b404ff9e4d110656aacb6c6f405b4)
 - 上游 README 原文：[README_ORIGIN.md](README_ORIGIN.md)
 - DeepSpeed 主项目许可证：Apache-2.0，完整条款见 [LICENSE](LICENSE)
 - 第三方来源和许可证：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)

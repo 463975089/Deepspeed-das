@@ -79,7 +79,7 @@ class ReflowCPUAdam(DeepSpeedCPUAdam):
             for group in self.param_groups:
                 for p in group['params']:
                     if p.dtype == torch.half:
-                        logger.warning("FP16 params for ReflowCPUAdam may not work on AMD CPUs")
+                        logger.warning("FP16 params for ReflowCPUAdam may not work on the current CPUs")
                         break
                 else:
                     continue

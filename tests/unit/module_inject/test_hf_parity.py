@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # DeepSpeed Team
+
+# Copyright (c) 2026 Hygon Information Technology Co., Ltd.
+# Modified by Hygon Information Technology Co., Ltd., 2026.
+
 """Direct parity against the original HF forward (outputs AND gradients).
 
 The kernel-consistency tests compare kernels against our own reference

@@ -37,7 +37,7 @@ class AsyncIOBuilder(CPUOpBuilder):
 
     def include_paths(self):
         # 'third_party/libaio_build/include' carries the libaio headers shipped for the
-        # DCU/DTK image, where the system libaio-dev package is not installed.
+        # HCU/DTK image, where the system libaio-dev package is not installed.
         return ['csrc/aio/py_lib', 'csrc/aio/common', 'csrc/pin_memory', 'third_party/libaio_build/include']
 
     def cxx_args(self):

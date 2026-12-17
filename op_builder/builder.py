@@ -681,8 +681,8 @@ class CUDAOpBuilder(OpBuilder):
 
     @staticmethod
     def get_rocm_gpu_arch():
-        # DAS: build for the Hygon DCU archs instead of whatever rocminfo reports on the build host,
-        # so that a wheel built on one DCU model still loads on the others.
+        # DAS: build for the Hygon HCU archs instead of whatever rocminfo reports on the build host,
+        # so that a wheel built on one HCU model still loads on the others.
         return "gfx928,gfx936,gfx938"
 
     @staticmethod

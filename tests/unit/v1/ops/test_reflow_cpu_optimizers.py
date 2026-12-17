@@ -45,7 +45,7 @@ def _next_opt_id():
 
 def _skip_amd_fp16(grad_dtype):
     if ("amd" in pytest.cpu_vendor) and (grad_dtype == torch.half):
-        pytest.skip("cpu optimizers with half precision not supported on AMD CPUs")
+        pytest.skip("cpu optimizers with half precision not supported on the current CPUs")
 
 
 @lru_cache(maxsize=None)

@@ -1,6 +1,6 @@
 ---
 name: hcu-build
-description: 在 HCU（海光 DCU）环境中编译并安装 DeepSpeed，流程与 .github/workflows/pr-test-hcu.yml 保持一致。当用户要求在 HCU/DCU 上编译、打 whl 包、安装 DeepSpeed，或复现 CI 的编译步骤时使用。
+description: 在 海光 HCU 环境中编译并安装 DeepSpeed，流程与 .github/workflows/pr-test-hcu.yml 保持一致。当用户要求在 HCU 上编译、打 whl 包、安装 DeepSpeed，或复现 CI 的编译步骤时使用。
 ---
 
 # 在 HCU 上编译 DeepSpeed

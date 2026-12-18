@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # DeepSpeed Team
+
+# Modified by Hygon Information Technology Co., Ltd., 2026.
+
 """
 Drop-in equivalence tests for the Reflow CPU-Adam and CPU-Lion kernels (the async CPU-offload path).
 

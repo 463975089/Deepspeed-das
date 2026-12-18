@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # DeepSpeed Team
+
+# Modified by Hygon Information Technology Co., Ltd., 2026.
 """
 Reflow CPU-Lion optimizer.
 

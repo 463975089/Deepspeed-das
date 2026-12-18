@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       torch-version:
-        description: 'Torch version to test'
+        description: 'Torch version to build (leave empty to build every version in vars.TORCH_VERSIONS)'
         required: false
-        default: '2.13.0'
+        default: ''
       image:
         description: 'docker image'
         required: false
@@ -33,26 +33,32 @@ concurrency:
 
 jobs:
   build-wheel:
-    name: build
+    name: build (torch ${{ matrix.torch }})
     # 内网 devpi 与镜像仓库只在自托管 runner 可达
     runs-on: hygon-build
     timeout-minutes: 120
+    # 算子绑定 torch 版本, 每个版本单独出一个 wheel; 手动触发填了 torch-version 时只构建该版本,
+    # 否则构建 vars.TORCH_VERSIONS (JSON 数组, 如 ["2.13.0","2.14.1"]) 中的全部版本。
+    strategy:
+      fail-fast: false
+      matrix:
+        torch: ${{ fromJSON(github.event.inputs.torch-version && format('["{0}"]', github.event.inputs.torch-version) || vars.TORCH_VERSIONS) }}
     defaults:
       run:
         shell: bash
     # 编译只占 CPU 不占卡,但算子要链接 DTK 和 torch,镜像必须带 DTK 工具链;
     # 镜像的 glibc 还决定 repair 给 wheel 打的 manylinux 标签。
     container:
-      image: ${{ inputs.image || vars.IMAGE_DTK2704 }}
+      image: ${{ inputs.image || vars.IMAGE_DTK2610 }}
 
     env:
       PYPI_URL: ${{ vars.PYPI_URL }}
       # 算子烧进 wheel(compile.sh 用 DS_BUILD_OPS=1),产物绑定 torch 版本;
       # DTK_VER 只决定归档到 nightly 的哪个目录(das_nightly/dtk<DTK_VER>)。
-      DTK_VER: ${{ github.event.inputs.dtk_tag || '2704' }}
+      DTK_VER: ${{ github.event.inputs.dtk_tag || '2610' }}
       # 必须是 job 级:repair 步骤的 CIUpload --torch_version 也要用它,
       # 而 Setup HCU 步骤里的 step env 跨不了 step。
-      TORCH_VERSION: ${{ github.event.inputs.torch-version || '2.13.0' }}
+      TORCH_VERSION: ${{ matrix.torch }}
 
     steps:
       - uses: actions/checkout@v4
@@ -99,7 +105,7 @@ jobs:
       - name: Upload wheels
         uses: actions/upload-artifact@v4
         with:
-          name: adapter-wheels
+          name: adapter-wheels-torch${{ matrix.torch }}
           path: dist/*.whl
           if-no-files-found: error
 

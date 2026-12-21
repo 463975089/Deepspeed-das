@@ -133,8 +133,9 @@ fi
 # ---- 2. query pip index ----------------------------------------------------
 note "Querying 'pip index versions $PKG' ..."
 if ! PIP_OUT="$(pip index versions "$PKG" 2>&1)"; then
-    die "pip index failed. Output was:
-$PIP_OUT"
+    color 31 "pip index failed. Output was:
+$PIP_OUT" >&2
+    exit 3
 fi
 
 # ---- 3. parse the "Available versions:" line -------------------------------
@@ -150,7 +151,7 @@ while IFS= read -r v; do
     v="${v#"${v%%[![:space:]]*}"}"   # ltrim
     v="${v%"${v##*[![:space:]]}"}"   # rtrim
     [[ -n "$v" ]] && VERSIONS+=("$v")
-done < <(printf '%s' "${VERSION_LINE#Available versions:}" | tr ',' '\n')
+done < <(printf '%s\n' "${VERSION_LINE#Available versions:}" | tr ',' '\n')
 
 if (( ${#VERSIONS[@]} == 0 )); then
     die "No versions parsed from pip output."
@@ -215,5 +216,6 @@ if pip install "$PKG==$MATCHED"; then
     ok "Done. Installed $PKG==$MATCHED"
 else
     rc=$?
-    die "pip install exited with code $rc"
+    color 31 "pip install exited with code $rc" >&2
+    exit 5
 fi

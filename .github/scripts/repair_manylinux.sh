@@ -21,7 +21,7 @@ pip install patchelf
 patchelf --version
 
 TORCH_PATH=$(python -c "import torch, os; print(os.path.dirname(torch.__file__))" 2>/dev/null)
-export LD_LIBRARY_PATH="${TORCH_PATH}/lib:${LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="${TORCH_PATH}/lib:${LD_LIBRARY_PATH:-}"
 
 # Patterns are matched with fnmatch, so each one ends at ".so" + "*" instead of naming a
 # concrete version: a bump like librocblas.so.0 -> .4 or libavcodec.so.58 -> .60 then

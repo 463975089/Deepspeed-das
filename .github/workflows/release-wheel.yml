@@ -70,7 +70,6 @@ jobs:
             DEVPI_URL: ${{ vars.DEVPI_URL }}
             PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
             INSTALL_COMPILER: 'true'
-            GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/setup_hcu.sh
 
       - name: Build wheel

@@ -137,12 +137,10 @@ jobs:
             - name: Setup HCU environment
               shell: bash
               env:
-                PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr-number }}
                 TORCH_VERSION: ${{ matrix.torch }}
                 DEVPI_URL: ${{ vars.DEVPI_URL }}
                 PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
                 INSTALL_COMPILER: 'true'
-                GH_TOKEN: ${{ github.token }}
               run: bash .github/scripts/setup_hcu.sh
 
             - name: Build wheel
@@ -190,14 +188,12 @@ jobs:
             - name: Setup HCU environment
               shell: bash
               env:
-                PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr-number }}
                 TORCH_VERSION: ${{ matrix.torch }}
                 DEVPI_URL: ${{ vars.DEVPI_URL }}
                 PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
                 # Triton compiles HSACO at test time, so every card job needs the toolchain,
                 # not just the build job.
                 INSTALL_COMPILER: 'true'
-                GH_TOKEN: ${{ github.token }}
               run: bash .github/scripts/setup_hcu.sh
 
 
@@ -280,12 +276,10 @@ jobs:
             - name: Setup HCU environment
               shell: bash
               env:
-                PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr-number }}
                 TORCH_VERSION: ${{ matrix.torch }}
                 DEVPI_URL: ${{ vars.DEVPI_URL }}
                 PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
                 INSTALL_COMPILER: 'true'
-                GH_TOKEN: ${{ github.token }}
               run: bash .github/scripts/setup_hcu.sh
 
             - name: Install dependencies and wheel
@@ -358,12 +352,10 @@ jobs:
             - name: Setup HCU environment
               shell: bash
               env:
-                PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr-number }}
                 TORCH_VERSION: ${{ matrix.torch }}
                 DEVPI_URL: ${{ vars.DEVPI_URL }}
                 PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
                 INSTALL_COMPILER: 'true'
-                GH_TOKEN: ${{ github.token }}
               run: bash .github/scripts/setup_hcu.sh
 
             - name: Install dependencies and wheel
@@ -432,12 +424,10 @@ jobs:
             - name: Setup HCU environment
               shell: bash
               env:
-                PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr-number }}
                 TORCH_VERSION: ${{ matrix.torch }}
                 DEVPI_URL: ${{ vars.DEVPI_URL }}
                 PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
                 INSTALL_COMPILER: 'true'
-                GH_TOKEN: ${{ github.token }}
               run: bash .github/scripts/setup_hcu.sh
 
             - name: Install dependencies and wheel
@@ -506,12 +496,10 @@ jobs:
             - name: Setup HCU environment
               shell: bash
               env:
-                PR_NUMBER: ${{ github.event.pull_request.number || github.event.inputs.pr-number }}
                 TORCH_VERSION: ${{ matrix.torch }}
                 DEVPI_URL: ${{ vars.DEVPI_URL }}
                 PIP_TRUSTED_HOST: ${{ vars.PIP_TRUSTED_HOST }}
                 INSTALL_COMPILER: 'true'
-                GH_TOKEN: ${{ github.token }}
               run: bash .github/scripts/setup_hcu.sh
 
             - name: Install dependencies and wheel

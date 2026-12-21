@@ -125,13 +125,13 @@ jobs:
         steps:
             # PR runs test the latest base branch with the PR head merged on top by
             # setup_hcu.sh; dispatch uses the branch picked in the UI (plus pr-number when given).
-            - name: Checkout base branch
+            - name: Checkout PR merge ref
               uses: actions/checkout@v4
               with:
-                ref: ${{ github.event.pull_request.base.ref || github.ref }}
-                fetch-depth: 0
-                # Keep the token out of .git/config so PR code cannot read it. The PR
-                # head is merged on top by setup_hcu.sh.
+                # 直接检出 GitHub 生成的 PR 合并提交，确保 build 与 test 基于完全一致的代码树
+                ref: ${{ github.event.pull_request.merge_commit_sha || (github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number)) || (inputs.pr-number != '' && format('refs/pull/{0}/merge', inputs.pr-number)) || github.sha }}
+                fetch-depth: 1
+                # Keep the token out of .git/config so PR code cannot read it.
                 persist-credentials: false
 
             - name: Setup HCU environment
@@ -178,13 +178,13 @@ jobs:
             HIP_VISIBLE_DEVICES: 0,1,2,3
             CUDA_VISIBLE_DEVICES: 0,1,2,3
         steps:
-            - name: Checkout base branch
+            - name: Checkout PR merge ref
               uses: actions/checkout@v4
               with:
-                ref: ${{ github.event.pull_request.base.ref || github.ref }}
-                fetch-depth: 0
-                # Keep the token out of .git/config so PR code cannot read it. The PR
-                # head is merged on top by setup_hcu.sh.
+                # 直接检出 GitHub 生成的 PR 合并提交，确保 build 与 test 基于完全一致的代码树
+                ref: ${{ github.event.pull_request.merge_commit_sha || (github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number)) || (inputs.pr-number != '' && format('refs/pull/{0}/merge', inputs.pr-number)) || github.sha }}
+                fetch-depth: 1
+                # Keep the token out of .git/config so PR code cannot read it.
                 persist-credentials: false
 
             - name: Setup HCU environment
@@ -268,13 +268,13 @@ jobs:
             HIP_VISIBLE_DEVICES: 0
             CUDA_VISIBLE_DEVICES: 0
         steps:
-            - name: Checkout base branch
+            - name: Checkout PR merge ref
               uses: actions/checkout@v4
               with:
-                ref: ${{ github.event.pull_request.base.ref || github.ref }}
-                fetch-depth: 0
-                # Keep the token out of .git/config so PR code cannot read it. The PR
-                # head is merged on top by setup_hcu.sh.
+                # 直接检出 GitHub 生成的 PR 合并提交，确保 build 与 test 基于完全一致的代码树
+                ref: ${{ github.event.pull_request.merge_commit_sha || (github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number)) || (inputs.pr-number != '' && format('refs/pull/{0}/merge', inputs.pr-number)) || github.sha }}
+                fetch-depth: 1
+                # Keep the token out of .git/config so PR code cannot read it.
                 persist-credentials: false
 
             - name: Setup HCU environment
@@ -346,13 +346,13 @@ jobs:
             HIP_VISIBLE_DEVICES: 0,1
             CUDA_VISIBLE_DEVICES: 0,1
         steps:
-            - name: Checkout base branch
+            - name: Checkout PR merge ref
               uses: actions/checkout@v4
               with:
-                ref: ${{ github.event.pull_request.base.ref || github.ref }}
-                fetch-depth: 0
-                # Keep the token out of .git/config so PR code cannot read it. The PR
-                # head is merged on top by setup_hcu.sh.
+                # 直接检出 GitHub 生成的 PR 合并提交，确保 build 与 test 基于完全一致的代码树
+                ref: ${{ github.event.pull_request.merge_commit_sha || (github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number)) || (inputs.pr-number != '' && format('refs/pull/{0}/merge', inputs.pr-number)) || github.sha }}
+                fetch-depth: 1
+                # Keep the token out of .git/config so PR code cannot read it.
                 persist-credentials: false
 
             - name: Setup HCU environment
@@ -420,13 +420,13 @@ jobs:
             HIP_VISIBLE_DEVICES: 0,1,2,3
             CUDA_VISIBLE_DEVICES: 0,1,2,3
         steps:
-            - name: Checkout base branch
+            - name: Checkout PR merge ref
               uses: actions/checkout@v4
               with:
-                ref: ${{ github.event.pull_request.base.ref || github.ref }}
-                fetch-depth: 0
-                # Keep the token out of .git/config so PR code cannot read it. The PR
-                # head is merged on top by setup_hcu.sh.
+                # 直接检出 GitHub 生成的 PR 合并提交，确保 build 与 test 基于完全一致的代码树
+                ref: ${{ github.event.pull_request.merge_commit_sha || (github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number)) || (inputs.pr-number != '' && format('refs/pull/{0}/merge', inputs.pr-number)) || github.sha }}
+                fetch-depth: 1
+                # Keep the token out of .git/config so PR code cannot read it.
                 persist-credentials: false
 
             - name: Setup HCU environment
@@ -494,13 +494,13 @@ jobs:
             HIP_VISIBLE_DEVICES: 0,1,2,3,4,5,6,7
             CUDA_VISIBLE_DEVICES: 0,1,2,3,4,5,6,7
         steps:
-            - name: Checkout base branch
+            - name: Checkout PR merge ref
               uses: actions/checkout@v4
               with:
-                ref: ${{ github.event.pull_request.base.ref || github.ref }}
-                fetch-depth: 0
-                # Keep the token out of .git/config so PR code cannot read it. The PR
-                # head is merged on top by setup_hcu.sh.
+                # 直接检出 GitHub 生成的 PR 合并提交，确保 build 与 test 基于完全一致的代码树
+                ref: ${{ github.event.pull_request.merge_commit_sha || (github.event.pull_request.number && format('refs/pull/{0}/merge', github.event.pull_request.number)) || (inputs.pr-number != '' && format('refs/pull/{0}/merge', inputs.pr-number)) || github.sha }}
+                fetch-depth: 1
+                # Keep the token out of .git/config so PR code cannot read it.
                 persist-credentials: false
 
             - name: Setup HCU environment

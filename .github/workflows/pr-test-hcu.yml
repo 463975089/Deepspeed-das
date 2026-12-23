@@ -42,7 +42,7 @@ env:
     # shared /ci_public mount that every runner pool must expose at this path, one
     # directory per torch version (see WHEEL_DIR in each job).
     WHEEL_STAGING_DIR: /ci_public/Deepspeed-das/hcu-wheel-staging/${{ github.repository_owner }}_${{ github.event.repository.name }}/run-${{ github.run_id }}
-    IMAGE: &image ${{ inputs.image || vars.IMAGE_DTK2610 }}
+    IMAGE: &image ${{ inputs.image || vars.IMAGE }}
 
 concurrency:
   # A new PR commit supersedes the old validation run of the same PR; manual runs never cancel each other.

@@ -42,6 +42,7 @@ env:
     # shared /ci_public mount that every runner pool must expose at this path, one
     # directory per torch version (see WHEEL_DIR in each job).
     WHEEL_STAGING_DIR: /ci_public/Deepspeed-das/hcu-wheel-staging/${{ github.repository_owner }}_${{ github.event.repository.name }}/run-${{ github.run_id }}
+    IMAGE: &image ${{ inputs.image || vars.IMAGE_DTK2610 }}
 
 concurrency:
   # A new PR commit supersedes the old validation run of the same PR; manual runs never cancel each other.
@@ -121,7 +122,7 @@ jobs:
             # The job template injects /dev/kfd, /dev/dri/renderD* and /opt/hyhal, and the
             # arc-runners namespace rejects privileged pods. Do not add --privileged, --device,
             # --ipc=host or hostPath volumes here.
-            image: ${{ inputs.image || vars.IMAGE_DTK2604 }}
+            image: *image
         steps:
             # PR runs test the latest base branch with the PR head merged on top by
             # setup_hcu.sh; dispatch uses the branch picked in the UI (plus pr-number when given).
@@ -171,7 +172,7 @@ jobs:
             matrix:
                 torch: ${{ fromJSON(needs.decide.outputs.torch_versions) }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2604 }}
+            image: *image
         env:
             HIP_VISIBLE_DEVICES: 0,1,2,3
             CUDA_VISIBLE_DEVICES: 0,1,2,3
@@ -259,7 +260,7 @@ jobs:
                 torch: ${{ fromJSON(needs.decide.outputs.torch_versions) }}
         runs-on: ${{ matrix.runner }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2604 }}
+            image: *image
         env:
             HIP_VISIBLE_DEVICES: 0
             CUDA_VISIBLE_DEVICES: 0
@@ -335,7 +336,7 @@ jobs:
                 torch: ${{ fromJSON(needs.decide.outputs.torch_versions) }}
         runs-on: ${{ matrix.runner }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2604 }}
+            image: *image
         env:
             HIP_VISIBLE_DEVICES: 0,1
             CUDA_VISIBLE_DEVICES: 0,1
@@ -407,7 +408,7 @@ jobs:
                 torch: ${{ fromJSON(needs.decide.outputs.torch_versions) }}
         runs-on: ${{ matrix.runner }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2604 }}
+            image: *image
         env:
             HIP_VISIBLE_DEVICES: 0,1,2,3
             CUDA_VISIBLE_DEVICES: 0,1,2,3
@@ -479,7 +480,7 @@ jobs:
                 torch: ${{ fromJSON(needs.decide.outputs.torch_versions) }}
         runs-on: ${{ matrix.runner }}
         container:
-            image: ${{ inputs.image || vars.IMAGE_DTK2604 }}
+            image: *image
         env:
             HIP_VISIBLE_DEVICES: 0,1,2,3,4,5,6,7
             CUDA_VISIBLE_DEVICES: 0,1,2,3,4,5,6,7
